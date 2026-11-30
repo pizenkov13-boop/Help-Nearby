@@ -89,8 +89,6 @@ export type TranslationKey =
   | "chatAiUnavailable"
   | "chatRankingExplanation"
   | "chatFoodAccess"
-  | "chatNoFoodInPreviousResults"
-  | "chatOnlyMedicalResults"
   | "chatServiceAccess"
   | "chatNoResultsExpandedEmpty"
   | "chatNearestInExpandedRadius"
@@ -467,8 +465,6 @@ const en: Record<TranslationKey, string> = {
   chatSearchIncomplete: "Some sources are temporarily unavailable.",
   chatAiUnavailable: "The AI service is temporarily unavailable. You can still search for help by city or on the map.",
   chatFoodAccess: "Food assistance depends on the distribution schedule and the site's rules. If the listing has a phone number, call to check whether food is being distributed today, whether you can walk in, and whether you need to bring anything.",
-  chatNoFoodInPreviousResults: "The previous list did not include a food assistance point. I can look for food assistance separately.",
-  chatOnlyMedicalResults: "This search only turned up medical facilities. If you need food or a place to sleep, tell me what to look for.",
   chatServiceAccess: "Opening hours tell you when the organization is open. Each service can have its own schedule and eligibility rules. If the listing has a phone number, call to check what’s available today and whether you need an appointment or documents.",
   chatRankingExplanation: "The first result is the closest one I found. I rank results by straight-line distance from your search location. Travel distance can differ.",
   chatNoResultsExpandedEmpty: "No organizations were found within {radius} km or even within {expandedRadius} km of {place}. Our data for this area may be incomplete. Try a nearby larger city or search on the site map.",
@@ -862,8 +858,6 @@ const ru: Record<TranslationKey, string> = {
   chatSearchIncomplete: "Часть источников временно недоступна.",
   chatAiUnavailable: "ИИ-сервис временно недоступен. Найти пункты помощи по городу по-прежнему можно в чате или на карте.",
   chatFoodAccess: "За едой обращайтесь в пункт продуктовой помощи. Выдача зависит от расписания раздачи и условий пункта. Если в карточке есть телефон, позвоните и уточните, выдают ли сегодня еду, можно ли прийти без записи и что взять с собой.",
-  chatNoFoodInPreviousResults: "В предыдущем списке не было пунктов выдачи еды. Могу отдельно поискать продуктовую помощь.",
-  chatOnlyMedicalResults: "В этой выдаче только медучреждения. Если нужна еда или ночлег, скажите, что поискать.",
   chatServiceAccess: "Часы работы показывают, когда организация открыта. У каждой услуги может быть своё расписание и условия. Если в карточке есть телефон, позвоните и уточните, доступна ли нужная помощь сегодня, нужна ли запись и какие документы взять.",
   chatRankingExplanation: "Первый пункт в списке — ближайший из найденных. Я сортирую результаты по расстоянию по прямой от точки поиска. По дороге расстояние может быть другим.",
   chatNoResultsExpandedEmpty: "В радиусе {radius} км и даже в радиусе {expandedRadius} км от места «{place}» организации не найдены. Данные для этого района могут быть неполными. Попробуйте указать ближайший крупный город или поискать на карте сайта.",
@@ -1267,8 +1261,6 @@ const es: Record<TranslationKey, string> = {
   chatSearchIncomplete: "Algunas fuentes no están disponibles temporalmente.",
   chatAiUnavailable: "El servicio de IA no está disponible temporalmente. Puedes seguir buscando ayuda por ciudad o en el mapa.",
   chatFoodAccess: "La entrega de alimentos depende del horario de reparto y de las condiciones del centro. Si la ficha incluye un teléfono, llama para saber si reparten comida hoy, si puedes ir sin cita y qué debes llevar.",
-  chatNoFoodInPreviousResults: "La lista anterior no incluía puntos de ayuda alimentaria. Puedo buscarlos por separado.",
-  chatOnlyMedicalResults: "Esta búsqueda solo encontró centros médicos. Si necesitas comida o alojamiento, dime qué buscar.",
   chatServiceAccess: "El horario indica cuándo abre la organización. Cada servicio puede tener sus propios horarios y requisitos. Si la ficha incluye un teléfono, llama para confirmar qué ayuda ofrecen hoy y si necesitas cita o documentos.",
   chatRankingExplanation: "El primer resultado es el más cercano que encontré. Ordeno los resultados por distancia en línea recta desde el lugar de búsqueda. La distancia por carretera puede ser distinta.",
   chatNoResultsExpandedEmpty: "No se encontraron organizaciones ni en un radio de {radius} km ni de {expandedRadius} km alrededor de {place}. Es posible que nuestros datos de la zona estén incompletos. Prueba con una ciudad cercana más grande o busca en el mapa del sitio.",
@@ -1672,8 +1664,6 @@ const fr: Record<TranslationKey, string> = {
   chatSearchIncomplete: "Certaines sources sont temporairement indisponibles.",
   chatAiUnavailable: "Le service d’IA est temporairement indisponible. Vous pouvez toujours rechercher de l’aide par ville ou sur la carte.",
   chatFoodAccess: "L’aide alimentaire dépend des horaires de distribution et des conditions du centre. Si un numéro figure sur la fiche, appelez pour savoir si une distribution a lieu aujourd’hui, si vous pouvez venir sans rendez-vous et quoi apporter.",
-  chatNoFoodInPreviousResults: "La liste précédente ne contenait aucun point d’aide alimentaire. Je peux en chercher séparément.",
-  chatOnlyMedicalResults: "Cette recherche a trouvé uniquement des établissements médicaux. Si vous avez besoin de nourriture ou d’un hébergement, dites-moi quoi chercher.",
   chatServiceAccess: "Les horaires indiquent quand l’organisme est ouvert. Chaque service peut avoir ses propres créneaux et conditions. Si un numéro figure sur la fiche, appelez pour vérifier l’aide disponible aujourd’hui et si un rendez-vous ou des documents sont nécessaires.",
   chatRankingExplanation: "Le premier résultat est le plus proche que j’ai trouvé. Je classe les résultats par distance à vol d’oiseau depuis le point de recherche. La distance réelle du trajet peut varier.",
   chatNoResultsExpandedEmpty: "Aucune organisation n’a été trouvée dans un rayon de {radius} km ni de {expandedRadius} km autour de {place}. Nos données pour cette zone peuvent être incomplètes. Essayez une grande ville proche ou la carte du site.",
@@ -2078,8 +2068,6 @@ const de: Record<TranslationKey, string> = {
   chatSearchIncomplete: "Einige Quellen sind vorübergehend nicht verfügbar.",
   chatAiUnavailable: "Der KI-Dienst ist vorübergehend nicht verfügbar. Sie können weiterhin nach Stadt oder auf der Karte nach Hilfe suchen.",
   chatFoodAccess: "Die Ausgabe von Lebensmitteln richtet sich nach den Ausgabezeiten und den Bedingungen der Anlaufstelle. Wenn eine Telefonnummer angegeben ist, fragen Sie nach, ob heute Lebensmittel ausgegeben werden, ob Sie ohne Termin kommen können und was Sie mitbringen sollten.",
-  chatNoFoodInPreviousResults: "In der vorherigen Liste war keine Anlaufstelle für Lebensmittelhilfe. Ich kann gezielt danach suchen.",
-  chatOnlyMedicalResults: "Diese Suche ergab nur medizinische Einrichtungen. Wenn Sie Essen oder eine Unterkunft brauchen, sagen Sie mir, wonach ich suchen soll.",
   chatServiceAccess: "Die Öffnungszeiten zeigen, wann die Einrichtung geöffnet ist. Für einzelne Angebote können andere Zeiten und Bedingungen gelten. Wenn eine Telefonnummer angegeben ist, fragen Sie, welche Hilfe heute verfügbar ist und ob Sie einen Termin oder Unterlagen brauchen.",
   chatRankingExplanation: "Der erste Treffer ist der nächstgelegene, den ich gefunden habe. Ich sortiere nach Luftlinie vom Suchort. Die Wegstrecke kann davon abweichen.",
   chatNoResultsExpandedEmpty: "Im Umkreis von {radius} km und auch im erweiterten Umkreis von {expandedRadius} km um {place} wurden keine Organisationen gefunden. Unsere Daten für dieses Gebiet sind möglicherweise unvollständig. Versuchen Sie eine nahegelegene größere Stadt oder die Kartensuche auf der Website.",
@@ -2485,8 +2473,6 @@ const zh: Record<TranslationKey, string> = {
   chatSearchIncomplete: "部分数据来源暂时不可用。",
   chatAiUnavailable: "AI 服务暂时不可用。您仍可按城市或在地图上查找援助。",
   chatFoodAccess: "能否领取食物取决于发放时间和该援助点的规定。如果卡片上有电话，请先致电确认今天是否发放、是否需要预约，以及要带什么。",
-  chatNoFoodInPreviousResults: "上一份列表中没有食物援助点。我可以单独查找食物援助。",
-  chatOnlyMedicalResults: "这次只找到了医疗机构。如果你需要食物或住宿，请告诉我，我可以专门查找。",
   chatServiceAccess: "开放时间说明机构何时营业，各项服务可能有自己的时间和条件。如果卡片上有电话，请先致电确认今天是否能获得所需帮助，以及是否需要预约或携带证件。",
   chatRankingExplanation: "第一条是我找到的最近地点。结果按距离搜索地点的直线距离排序，实际出行距离可能不同。",
   chatNoResultsExpandedEmpty: "在{place}周边{radius}公里范围内，甚至扩大到{expandedRadius}公里，均未找到组织。该地区的数据可能不完整。请尝试附近更大的城市，或使用网站地图搜索。",
@@ -2875,8 +2861,6 @@ const ar: Record<TranslationKey, string> = {
   chatSearchIncomplete: "بعض المصادر غير متاحة مؤقتًا.",
   chatAiUnavailable: "خدمة الذكاء الاصطناعي غير متاحة مؤقتًا. لا يزال بإمكانك البحث عن المساعدة حسب المدينة أو على الخريطة.",
   chatFoodAccess: "يتوقف الحصول على الطعام على مواعيد التوزيع وشروط المركز. إذا وجدت رقم هاتف في البطاقة، فاتصل لتتأكد من وجود توزيع اليوم، وإمكانية الحضور دون موعد، وما ينبغي إحضاره.",
-  chatNoFoodInPreviousResults: "لم تتضمن القائمة السابقة نقاط مساعدة غذائية. يمكنني البحث عنها بشكل منفصل.",
-  chatOnlyMedicalResults: "وجد هذا البحث مرافق طبية فقط. إذا كنت تحتاج إلى طعام أو مأوى، أخبرني بما ترغب في البحث عنه.",
   chatServiceAccess: "توضح ساعات العمل متى تكون المنظمة مفتوحة. قد يكون لكل خدمة مواعيد وشروط خاصة بها. إذا وجدت رقم هاتف في البطاقة، فاتصل لتتأكد من توفر المساعدة اليوم، وما إذا كنت بحاجة إلى موعد أو وثائق.",
   chatRankingExplanation: "النتيجة الأولى هي الأقرب من بين ما وجدته. أرتب النتائج حسب المسافة بخط مستقيم من نقطة البحث، وقد تختلف مسافة الطريق.",
   chatNoResultsExpandedEmpty: "لم نعثر على أي منظمة ضمن {radius} كم ولا ضمن {expandedRadius} كم حول {place}. قد تكون بياناتنا لهذه المنطقة غير مكتملة. جرّب مدينة أكبر قريبة أو البحث عبر خريطة الموقع.",

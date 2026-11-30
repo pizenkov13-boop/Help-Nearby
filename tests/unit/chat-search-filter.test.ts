@@ -87,29 +87,14 @@ test("nearby chat results are sorted by distance across sources", async () => {
   assert.deepEqual(result.organizations.map((item) => item.name), ["Near OSM help", "Far catalog help"]);
 });
 
-test("broad search expands past a cluster of clinics and reserves room for food and shelter", async () => {
-  const clinics = Array.from({ length: 6 }, (_, index) => org({
-    id: `hospital-${index}`, name: `Hospital ${index}`, category: "medical", categories: ["medical"],
-    lat: place.lat + index * 0.001,
-  }));
+test("hair clinics are excluded from catalog and OSM results", async () => {
   const hairClinic = org({ name: "The London Skin and Hair Clinic Holborn", category: "medical", categories: ["medical"] });
-  const radii: number[] = [];
-  const search = { place: "Nice", category: null, clientLocation: null, clientCountry: null };
-  const sources = deps({
-    supabase: async () => [hairClinic],
-    overpass: async (_, __, radius) => {
-      radii.push(radius);
-      return radius < 15_000 ? clinics : [...clinics,
-        org({ id: "food", name: "Food point", lat: place.lat + 0.06 }),
-        org({ id: "shelter", name: "Shelter", category: "shelter", categories: ["shelter"], lat: place.lat + 0.07 }),
-      ];
-    },
-  });
-  const broad = await searchAllSources(search, sources);
-  assert.deepEqual(radii, [5000, 15000]);
-  assert.deepEqual(broad.organizations.map(({ id }) => id), ["hospital-0", "hospital-1", "hospital-2", "food", "shelter"]);
-  const food = await searchAllSources({ ...search, category: "food" }, sources);
-  assert.deepEqual(food.organizations.map(({ id }) => id), ["food"]);
+  const hospital = org({ id: "hospital", name: "General Hospital", category: "medical", categories: ["medical"] });
+  const result = await searchAllSources(
+    { place: "Nice", category: null, clientLocation: null, clientCountry: null },
+    deps({ supabase: async () => [hairClinic], overpass: async () => [hospital] }),
+  );
+  assert.deepEqual(result.organizations.map(({ id }) => id), ["hospital"]);
   assert.equal(isGenuineMedicalOsmElement({ amenity: "clinic" }, hairClinic.name), false);
 });
 

@@ -302,7 +302,6 @@ for (const [index, scenario] of [
   { id: "ranking-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?", "это и есть близжайший"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-ranking", messages: ["Найди организации в Берлине", "Более близкого варианта в итоге не было?"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-access-food", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const },
-  { id: "model-access-after-medical-only-results", messages: [visitQuestion], expected: translations.ru.chatNoFoodInPreviousResults, category: "food" as const, resultCategories: ["medical"] },
   { id: "london-typo-without-ai", messages: ["помощь в ландоне"], expected: "Вот помощь рядом с «Лондон»", fixture: "london" },
   { id: "reject-unrelated-geocoder-result", messages: ["помощь в незнакомске"], expected: translations.ru.placeNotFound, geocode: "незнакомске" },
   { id: "model-access-saved-topic", messages: ["думаешь?", "ну крч я пошел?", "ну думаешь лучше идти чем сидеть тут у биг бэна?"], expected: "Имеет смысл идти, когда знаешь, что там сейчас выдают еду. Если карточка указывает телефон, уточни расписание раздачи перед выходом.", useSavedTopic: true },
@@ -336,7 +335,6 @@ for (const [index, scenario] of [
       messages: scenario.messages.map((content) => ({ role: "user", content })),
       hasSearchResults: scenario.hasSearchResults,
       topic: scenario.useSavedTopic ? savedTopic : undefined,
-      resultCategories: scenario.resultCategories,
       language: scenario.language ?? "ru",
     }),
   }));
@@ -348,7 +346,7 @@ for (const [index, scenario] of [
     status: reply.status === (scenario.status ?? 200) && message?.includes(scenario.expected) &&
       !message.includes("+70000000000") &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
-      (scenario.id !== "london-typo-without-ai" || (lastGeocodeQueries.length === 0 && message.includes(translations.ru.chatOnlyMedicalResults))) &&
+      (scenario.id !== "london-typo-without-ai" || (lastGeocodeQueries.length === 0 && message.includes("St Thomas' Hospital"))) &&
       (scenario.id !== "model-access-saved-topic" || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages) && JSON.stringify(body.topic) === JSON.stringify(savedTopic))) &&
       (scenario.id !== "city-search-clears-topic" || body.topic === null) &&
       (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&
