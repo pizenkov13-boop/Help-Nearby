@@ -67,7 +67,7 @@ function fallbackIntent(userMessages: string[]) {
   const category = detectChatCategory(searchText);
   return {
     category,
-    place: category || isFollowUp(query) ? fallbackPlace(context) : null,
+    place: category || isFollowUp(query) || isHelpTopic(query) ? fallbackPlace(context) : null,
     openNow: detectOpenNow(searchText),
   };
 }
@@ -144,7 +144,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     }
   }
 
-  if (!intent.category || !intent.place) {
+  if (!intent.place) {
     return response({
       message: renderSafeChatReply({ query, intent, organizations: [], language }),
     });

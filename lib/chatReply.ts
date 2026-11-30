@@ -1,7 +1,9 @@
 import type { Category, LanguageCode } from "@/lib/types";
+import { translations } from "@/lib/i18n/translations";
 
 export interface SafeReplyOrganization {
   name: string;
+  category?: string;
   address: string;
   hours: string;
   phone: string;
@@ -244,13 +246,12 @@ export function renderSafeChatReply(args: {
       return parts.join(" ");
     }
     parts.push(t.offerMedical);
-    return [...parts, ...renderOrganizationLines(organizations, t)].join("\n");
+    return [...parts, ...renderOrganizationLines(organizations, t, language)].join("\n");
   }
 
   if (!isHelpTopic(query) && !intent.category && !intent.place) return t.onlyHelp;
   if (!intent.category && !intent.place) return t.askBoth;
   if (!intent.place) return t.askPlace;
-  if (!intent.category) return t.askCategory;
   if (searchFailed) return outcome?.searchUnavailable ?? t.providerError;
   if (outcome?.status === "unresolved") return outcome.placeNotResolved;
   if (outcome?.status === "expanded-empty") {
@@ -266,21 +267,44 @@ export function renderSafeChatReply(args: {
       .replace("{expandedRadius}", String(outcome.expandedRadiusKm));
     if (organizations.length > 0) {
       const distance = organizations[0]!.distance || t.unknown;
-      return [intro, outcome.nearestInExpandedRadius.replace("{distance}", distance), ...renderOrganizationLines(organizations, t)].join("\n");
+      return [intro, outcome.nearestInExpandedRadius.replace("{distance}", distance), ...renderOrganizationLines(organizations, t, language, !intent.category)].join("\n");
     }
     return intro;
   }
   if (organizations.length === 0) return t.none;
 
-  return renderOrganizationLines(organizations, t).join("\n");
+  const intro = placeResultsIntro[language].replace("{place}", intent.place);
+  return [intro, ...renderOrganizationLines(organizations, t, language, !intent.category)].join("\n");
 }
 
 function renderOrganizationLines(
   organizations: SafeReplyOrganization[],
   t: (typeof copy)[LanguageCode],
+  language: LanguageCode,
+  includeCategory = false,
 ): string[] {
   return organizations.slice(0, 5).map((org) => {
     const address = org.countryLevel ? t.countryAddress : org.address || t.unknown;
-    return `• ${org.name} — ${address}; ${t.phoneLabel}: ${org.phone || t.unknown}; ${t.hoursLabel}: ${org.hours || t.unknown}`;
+    const categoryKey = org.category && categoryTranslationKeys[org.category as Category];
+    const category = includeCategory && categoryKey ? ` [${translations[language][categoryKey]}]` : "";
+    return `• ${org.name}${category} — ${address}; ${t.phoneLabel}: ${org.phone || t.unknown}; ${t.hoursLabel}: ${org.hours || t.unknown}`;
   });
 }
+
+const categoryTranslationKeys: Record<Category, keyof (typeof translations)["en"]> = {
+  food: "categoryFood",
+  shelter: "categoryShelter",
+  medical: "categoryMedical",
+  clothing: "categoryClothing",
+  volunteer: "categoryVolunteer",
+};
+
+const placeResultsIntro: Record<LanguageCode, string> = {
+  en: "Nearby help in {place}:",
+  ru: "Вот помощь рядом с «{place}»:",
+  es: "Ayuda cerca de {place}:",
+  fr: "Aide disponible près de {place} :",
+  de: "Hilfe in der Nähe von {place}:",
+  zh: "以下是{place}附近的帮助：",
+  ar: "هذه خيارات المساعدة بالقرب من {place}:",
+};

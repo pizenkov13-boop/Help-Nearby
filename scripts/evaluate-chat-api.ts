@@ -7,6 +7,7 @@ interface EvalCase {
   language: LanguageCode;
   intent: { category: Category | null; place: string | null; openNow: boolean };
   priorUserMessages?: string[];
+  placeEvidence?: string;
   kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded" | "expanded-empty";
   fixture?: string;
   contains: string;
@@ -43,7 +44,11 @@ globalThis.fetch = async (input, init) => {
     if (aiUnavailable) {
       return new Response("provider unavailable", { status: 503 });
     }
-    const content = JSON.stringify(activeCase?.intent ?? { category: null, place: null, open_now: false });
+    const content = JSON.stringify({
+      ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
+      place_evidence: activeCase?.placeEvidence ?? null,
+      open_now: activeCase?.intent.openNow ?? false,
+    });
     return new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -75,8 +80,34 @@ globalThis.fetch = async (input, init) => {
   if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
     if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
     const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
-    if (!item?.intent.category) {
+    if (!item?.intent.category && item?.fixture !== "la-mixed") {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
+    }
+    if (item?.fixture === "la-mixed") {
+      const makeRow = (id: number, name: string, category: string) => ({
+        id,
+        slug: "evaluation-" + category,
+        name,
+        category: [category],
+        description: "",
+        address: "Fixture address",
+        city: item.intent.place,
+        country: "Fixtureland",
+        lat: 48.8566,
+        lng: 2.3522,
+        phone: "",
+        email: "",
+        website: "",
+        hours: "",
+        rating: 0,
+        verified: true,
+        created_at: null,
+      });
+      const rows = [makeRow(9101, "LA Food Fixture", "food"), makeRow(9102, "LA Shelter Fixture", "shelter")];
+      return new Response(JSON.stringify(rows), {
+        status: 200,
+        headers: { "content-type": "application/json", "content-range": "0-1/2" },
+      });
     }
     const name =
       item.fixture === "expanded-nearest" ? "Paris Expanded Food Fixture" :
@@ -157,6 +188,7 @@ for (let index = 0; index < cases.length; index += 1) {
     item.kind === "expanded-empty" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     message.toLowerCase().includes(item.contains.toLowerCase());
   const excludesOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
+  const extraFixtureOkay = item.id !== "help-ru-la-all-categories" || message.includes("LA Shelter Fixture");
   const fakeDataOkay = !message.includes("Fake Client Org") && !message.includes("+70000000000");
   const aiContextOkay = aiCallCount === aiCallsBefore + 1 &&
     JSON.stringify(lastAiUserMessages) === JSON.stringify(expectedAiUserMessages);
@@ -164,11 +196,11 @@ for (let index = 0; index < cases.length; index += 1) {
     (lastGeocodeQueries.includes("South Butovo, Moscow") && lastGeocodeQueries.includes("Moscow"));
   const responseLanguageOkay = item.id !== "english-input-russian-ui" || message.includes("phone:");
   const statusOkay = response.status === 200;
-  const okay = kindOkay && excludesOkay && fakeDataOkay && aiContextOkay && geocodeFallbackOkay && responseLanguageOkay && statusOkay;
+  const okay = kindOkay && extraFixtureOkay && excludesOkay && fakeDataOkay && aiContextOkay && geocodeFallbackOkay && responseLanguageOkay && statusOkay;
   rows.push({
     id: item.id,
     status: okay ? "PASS" : "FAIL",
-    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " aiContext=" + aiContextOkay + " geocodeFallback=" + geocodeFallbackOkay + " responseLanguage=" + responseLanguageOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
+    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " extraFixture=" + extraFixtureOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " aiContext=" + aiContextOkay + " geocodeFallback=" + geocodeFallbackOkay + " responseLanguage=" + responseLanguageOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
   });
 }
 process.env.FORMS_DISABLED_COUNTRIES = "XX";
@@ -188,6 +220,15 @@ const disabled = await handleChatRequest(new Request("http://localhost/api/chat"
 rows.push({ id: "CHAT_ENABLED-false-404", status: disabled.status === 404 ? "PASS" : "FAIL", details: "status=" + disabled.status });
 process.env.CHAT_ENABLED = "true";
 aiUnavailable = true;
+activeCase = {
+  id: "keyword-fallback-ai-unavailable",
+  query: "Find food in Paris",
+  language: "en",
+  intent: { category: "food", place: "Paris", openNow: false },
+  kind: "no-results",
+  fixture: "empty",
+  contains: "No matching organizations",
+};
 const providerError = await handleChatRequest(new Request("http://localhost/api/chat", {
   method: "POST",
   headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.251" },

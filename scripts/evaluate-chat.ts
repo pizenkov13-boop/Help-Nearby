@@ -36,6 +36,10 @@ const fixtureRows: Record<string, SafeReplyOrganization[]> = {
   "food-south-butovo": [{ name: "South Butovo Food Fixture", address: "Fixture address 14", phone: "", hours: "", source: "fixture", countryLevel: false }],
   "shelter-omsk": [{ name: "Omsk Shelter Fixture", address: "Fixture address 15", phone: "", hours: "", source: "fixture", countryLevel: false }],
   "food-yakutsk": [{ name: "Yakutsk Food Fixture", address: "Fixture address 16", phone: "", hours: "", source: "fixture", countryLevel: false }],
+  "la-mixed": [
+    { name: "LA Food Fixture", category: "food", address: "Food address", phone: "", hours: "", source: "fixture", countryLevel: false },
+    { name: "LA Shelter Fixture", category: "shelter", address: "Shelter address", phone: "", hours: "", source: "fixture", countryLevel: false },
+  ],
 };
 
 function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: string } {

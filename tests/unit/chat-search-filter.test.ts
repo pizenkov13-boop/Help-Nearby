@@ -59,6 +59,34 @@ test("category is enforced for catalog, OSM, and country directory results", asy
   assert.deepEqual(result.organizations, []);
 });
 
+test("a place search without a selected category keeps help organizations from every category", async () => {
+  let osmCategory: string | null | undefined;
+  const result = await searchAllSources(
+    { place: "Nice", category: null, clientLocation: null, clientCountry: null },
+    deps({
+      supabase: async () => [org({ id: "food", name: "Food point" })],
+      overpass: async (_location, category) => {
+        osmCategory = category;
+        return [org({ id: "shelter", name: "Shelter point", category: "shelter", categories: ["shelter"] })];
+      },
+    }),
+  );
+
+  assert.equal(osmCategory, null);
+  assert.deepEqual(result.organizations.map((item) => item.name).sort(), ["Food point", "Shelter point"]);
+});
+
+test("nearby chat results are sorted by distance across sources", async () => {
+  const result = await searchAllSources(
+    { place: "Nice", category: null, clientLocation: null, clientCountry: null },
+    deps({
+      supabase: async () => [org({ id: "catalog-far", name: "Far catalog help", distance: "3 mi" })],
+      overpass: async () => [org({ id: "osm-near", name: "Near OSM help", distance: "0.2 mi" })],
+    }),
+  );
+  assert.deepEqual(result.organizations.map((item) => item.name), ["Near OSM help", "Far catalog help"]);
+});
+
 test("open_now keeps only records confidently open from their stored hours", async () => {
   const result = await searchAllSources(
     { place: "Nice", category: "food", openNow: true, clientLocation: null, clientCountry: null },

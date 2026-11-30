@@ -46,6 +46,7 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
     const parsed = JSON.parse(raw.slice(start, end + 1)) as {
       category?: unknown;
       place?: unknown;
+      place_evidence?: unknown;
       open_now?: unknown;
     };
     const category =
@@ -57,7 +58,12 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
       typeof parsed.place === "string" && parsed.place.trim().length >= 2
         ? parsed.place.trim()
         : null;
-    const place = candidate && placeWasMentioned(query, candidate) ? candidate : null;
+    const evidence = typeof parsed.place_evidence === "string" ? parsed.place_evidence.trim() : null;
+    const placeIsGrounded = candidate && (
+      placeWasMentioned(query, candidate) ||
+      Boolean(evidence && evidence.length >= 2 && query.toLocaleLowerCase().includes(evidence.toLocaleLowerCase()))
+    );
+    const place = placeIsGrounded ? candidate : null;
     return {
       category,
       place,

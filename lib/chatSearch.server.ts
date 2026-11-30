@@ -15,7 +15,7 @@ import {
   nominatimSearchPlaces,
   resolvePlaceCoordinates,
 } from "@/lib/nominatim.server";
-import { fetchChatOverpassForCategory } from "@/lib/overpass.server";
+import { fetchChatOverpassForCategory, fetchChatOverpassOrganizations } from "@/lib/overpass.server";
 import { getSupabaseConfigStatus } from "@/lib/supabase";
 import { fetchVerifiedCountryDirectory } from "@/lib/verifiedNearby.server";
 
@@ -91,7 +91,9 @@ const defaultDeps: ChatSearchDeps = {
   verified: (country, countryCode) =>
     fetchVerifiedCountryDirectory(country, countryCode),
   overpass: (location, category, radius) =>
-    fetchChatOverpassForCategory(location.lat, location.lng, radius, category),
+    category
+      ? fetchChatOverpassForCategory(location.lat, location.lng, radius, category)
+      : fetchChatOverpassOrganizations(location.lat, location.lng, radius),
 };
 
 /** Searches Supabase, OCHA sources and OSM itself; logs per-source counts only. */

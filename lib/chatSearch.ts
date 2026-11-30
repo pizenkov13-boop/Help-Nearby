@@ -47,7 +47,7 @@ export interface ChatSearchDeps {
   ): Promise<{ hdx: Organization[]; gdho: Organization[]; reliefweb: Organization[] }>;
   overpass(
     location: UserLocation,
-    category: Category,
+    category: Category | null,
     radiusMeters: number,
   ): Promise<Organization[]>;
 }
@@ -181,7 +181,7 @@ export async function searchAllSources(
     country
       ? settleWithStatus(deps.verified(country, countryCode), emptyVerified, timeoutMs)
       : Promise.resolve({ value: emptyVerified, failed: false }),
-    location && input.category && !place?.isCountry
+    location && !place?.isCountry
       ? settleWithStatus(deps.overpass(location, input.category, radiusMeters), [] as Organization[], timeoutMs)
       : Promise.resolve({ value: [] as Organization[], failed: false }),
   ]);
@@ -190,7 +190,7 @@ export async function searchAllSources(
   const overpass = overpassResult.value;
   const queriedSourceFailures = [supabaseResult.failed];
   if (country) queriedSourceFailures.push(verifiedResult.failed);
-  if (location && input.category && !place?.isCountry) queriedSourceFailures.push(overpassResult.failed);
+  if (location && !place?.isCountry) queriedSourceFailures.push(overpassResult.failed);
   const allQueriedSourcesFailed = queriedSourceFailures.length > 0 && queriedSourceFailures.every(Boolean);
   const providerFailed = geocodeFailed || allQueriedSourcesFailed;
 
@@ -237,9 +237,9 @@ export async function searchAllSources(
     .map((org) => ({ org, source: labels.get(org) ?? ("Supabase" as SourceLabel) }))
     .filter(({ org }) => (!input.openNow || isConfidentlyOpen(org)) && (!location || distanceValue(org.distance) <= radiusMeters / 1609.344))
     .sort((a, b) => {
-      const rank = SOURCE_RANK[a.source] - SOURCE_RANK[b.source];
-      if (rank !== 0) return rank;
-      return distanceValue(a.org.distance) - distanceValue(b.org.distance);
+      const byDistance = distanceValue(a.org.distance) - distanceValue(b.org.distance);
+      if (byDistance !== 0) return byDistance;
+      return SOURCE_RANK[a.source] - SOURCE_RANK[b.source];
     })
     .slice(0, limit);
 

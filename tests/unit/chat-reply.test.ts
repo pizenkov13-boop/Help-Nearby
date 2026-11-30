@@ -3,6 +3,7 @@ import test from "node:test";
 import { renderSafeChatReply, classifySensitiveIntent, detectOpenNow, detectChatCategory, detectChatLanguage } from "../../lib/chatReply";
 import type { SafeReplyOrganization } from "../../lib/chatReply";
 import { parseChatIntent } from "../../lib/chatIntentParsing";
+import { translations } from "../../lib/i18n/translations";
 
 const stored: SafeReplyOrganization[] = [{
   name: "Directory Pantry",
@@ -94,6 +95,34 @@ test("intent parser rejects a place invented by the model and accepts a grounded
     { category: "food", place: "Москва", openNow: false },
   );
   assert.equal(parseChatIntent("The answer is 555-0100", "Find food in Paris"), null);
+});
+
+test("intent parser accepts an AI-normalized abbreviation only with quoted place evidence", () => {
+  assert.deepEqual(
+    parseChatIntent(
+      '{"category":null,"place":"Los Angeles","place_evidence":"ЛА","open_now":false}',
+      "помощь в ЛА",
+    ),
+    { category: null, place: "Los Angeles", openNow: false },
+  );
+  assert.deepEqual(
+    parseChatIntent(
+      '{"category":null,"place":"Los Angeles","open_now":false}',
+      "помощь в ЛА",
+    ),
+    { category: null, place: null, openNow: false },
+  );
+});
+
+test("a known place without a category returns search results instead of asking another question", () => {
+  const reply = renderSafeChatReply({
+    query: "помощь в ЛА",
+    intent: { category: null, place: "Los Angeles", openNow: false },
+    organizations: [{ ...stored[0]!, name: "Los Angeles Food Pantry", category: "food" }],
+    language: "ru",
+  });
+  assert.match(reply, /Los Angeles Food Pantry/);
+  assert.ok(reply.includes(translations.ru.categoryFood));
 });
 
 test("intent parser preserves a user-named district and city in district-first order", () => {
