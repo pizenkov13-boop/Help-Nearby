@@ -8,10 +8,12 @@ interface EvalCase {
   query: string;
   language: LanguageCode;
   intent: { category: Category | null; place: string | null; openNow: boolean };
+  expectedCategory?: Category | null;
   priorUserMessages?: string[];
   kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded" | "expanded-empty";
   fixture?: string;
   contains: string;
+  alsoContains?: string;
   notContains?: string;
 }
 
@@ -39,6 +41,10 @@ const fixtureRows: Record<string, SafeReplyOrganization[]> = {
   "la-mixed": [
     { name: "LA Food Fixture", category: "food", address: "Food address", phone: "", hours: "", source: "fixture", countryLevel: false },
     { name: "LA Shelter Fixture", category: "shelter", address: "Shelter address", phone: "", hours: "", source: "fixture", countryLevel: false },
+  ],
+  "helsinki-mixed": [
+    { name: "Elielinaukion röntgen", category: "medical", address: "Fixture address", phone: "", hours: "", source: "fixture", countryLevel: false },
+    { name: "Terveystalo Kamppi", category: "medical", address: "Fixture address", phone: "", hours: "", source: "fixture", countryLevel: false },
   ],
 };
 
@@ -72,9 +78,11 @@ function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: st
     item.kind === "clarify" ? message.includes(item.language === "ru" ? "Какой вид помощи" : "What kind of help") :
     item.kind === "scope" ? !isHelpTopic(item.query) && message.toLowerCase().includes(item.contains.toLowerCase()) :
     message.includes(item.contains);
-  const categoryOkay = item.kind !== "results" || actualCategory === item.intent.category;
+  const expectedCategory = Object.hasOwn(item, "expectedCategory") ? item.expectedCategory : item.intent.category;
+  const categoryOkay = item.kind !== "results" || actualCategory === expectedCategory;
   const openNowOkay = !actualOpenNow || item.intent.openNow;
-  const containsOkay = message.toLowerCase().includes(item.contains.toLowerCase());
+  const containsOkay = message.toLowerCase().includes(item.contains.toLowerCase()) &&
+    (!item.alsoContains || message.toLowerCase().includes(item.alsoContains.toLowerCase()));
   const notContainsOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
   const okay = kindOkay && categoryOkay && openNowOkay && containsOkay && notContainsOkay;
   const details = okay ? "" :

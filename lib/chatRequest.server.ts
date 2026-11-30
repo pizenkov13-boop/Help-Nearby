@@ -72,6 +72,10 @@ function fallbackIntent(userMessages: string[]) {
   };
 }
 
+function isGeneralHelpRequest(text: string): boolean {
+  return /\b(?:help|support|assistance|aid)\b|\u043F\u043E\u043C\u043E\u0449\u044C|\u043F\u043E\u043C\u043E\u0433\u0438\u0442\u0435|\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430/iu.test(text);
+}
+
 export async function handleChatRequest(request: Request): Promise<Response> {
   // Refuse blocked regions before reading the body, consuming quota, logging, or contacting the AI.
   if (chatDisabledForRequest(request)) return response({ error: "Not available." }, 403);
@@ -133,8 +137,9 @@ export async function handleChatRequest(request: Request): Promise<Response> {
       // Local keyword extraction is the fallback if the provider is unavailable.
     }
     const fallback = fallbackIntent(userMessages);
+    const broadHelpWithoutCategory = !fallback.category && isGeneralHelpRequest(userMessages.join(" "));
     intent = {
-      category: extracted?.category ?? fallback.category,
+      category: broadHelpWithoutCategory ? null : extracted?.category ?? fallback.category,
       place: extracted?.place ?? fallback.place,
       openNow: extracted?.openNow ?? fallback.openNow,
     };

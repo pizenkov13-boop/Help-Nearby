@@ -40,5 +40,6 @@
   {"id":"food-en-yakutsk","query":"I want food in Yakutsk","language":"en","intent":{"category":"food","place":"Yakutsk","openNow":false},"kind":"results","fixture":"food-yakutsk","contains":"Yakutsk Food Fixture"},
   {"id":"followup-en-inherits-shelter-and-city","query":"well then find","priorUserMessages":["Where can I sleep in Omsk?"],"language":"en","intent":{"category":"shelter","place":"Omsk","openNow":false},"kind":"results","fixture":"shelter-omsk","contains":"Omsk Shelter Fixture"},
   {"id":"off-topic-en-hello","query":"hello","language":"en","intent":{"category":null,"place":null,"openNow":false},"kind":"scope","contains":"only help find nearby support services"},
-  {"id":"help-ru-la-all-categories","query":"помощь в ЛА","language":"ru","intent":{"category":null,"place":"Los Angeles","openNow":false},"placeEvidence":"ЛА","kind":"results","fixture":"la-mixed","contains":"LA Food Fixture"}
+  {"id":"help-ru-la-all-categories","query":"помощь в ЛА","language":"ru","intent":{"category":null,"place":"Los Angeles","openNow":false},"placeEvidence":"ЛА","kind":"results","fixture":"la-mixed","contains":"LA Food Fixture","alsoContains":"LA Shelter Fixture"},
+  {"id":"generic-help-helsinki-does-not-become-medical-only","query":"помощь рядом в Хельсинки","language":"ru","intent":{"category":"medical","place":"Хельсинки","openNow":false},"expectedCategory":null,"kind":"results","fixture":"helsinki-mixed","contains":"Elielinaukion röntgen","alsoContains":"Terveystalo Kamppi"}
 ]

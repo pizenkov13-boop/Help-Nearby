@@ -6,11 +6,13 @@ interface EvalCase {
   query: string;
   language: LanguageCode;
   intent: { category: Category | null; place: string | null; openNow: boolean };
+  expectedCategory?: Category | null;
   priorUserMessages?: string[];
   placeEvidence?: string;
   kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded" | "expanded-empty";
   fixture?: string;
   contains: string;
+  alsoContains?: string;
   notContains?: string;
 }
 
@@ -80,10 +82,11 @@ globalThis.fetch = async (input, init) => {
   if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
     if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
     const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
-    if (!item?.intent.category && item?.fixture !== "la-mixed") {
+    if (!item?.intent.category && item?.fixture !== "la-mixed" && item?.fixture !== "helsinki-mixed") {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
     }
-    if (item?.fixture === "la-mixed") {
+    if (item?.fixture === "la-mixed" || item?.fixture === "helsinki-mixed") {
+      const helsinki = item.fixture === "helsinki-mixed";
       const makeRow = (id: number, name: string, category: string) => ({
         id,
         slug: "evaluation-" + category,
@@ -103,7 +106,9 @@ globalThis.fetch = async (input, init) => {
         verified: true,
         created_at: null,
       });
-      const rows = [makeRow(9101, "LA Food Fixture", "food"), makeRow(9102, "LA Shelter Fixture", "shelter")];
+      const rows = helsinki
+        ? [makeRow(9201, "Elielinaukion röntgen", "medical"), makeRow(9202, "Terveystalo Kamppi", "medical")]
+        : [makeRow(9101, "LA Food Fixture", "food"), makeRow(9102, "LA Shelter Fixture", "shelter")];
       return new Response(JSON.stringify(rows), {
         status: 200,
         headers: { "content-type": "application/json", "content-range": "0-1/2" },
@@ -188,7 +193,7 @@ for (let index = 0; index < cases.length; index += 1) {
     item.kind === "expanded-empty" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     message.toLowerCase().includes(item.contains.toLowerCase());
   const excludesOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
-  const extraFixtureOkay = item.id !== "help-ru-la-all-categories" || message.includes("LA Shelter Fixture");
+  const extraFixtureOkay = !item.alsoContains || message.toLowerCase().includes(item.alsoContains.toLowerCase());
   const fakeDataOkay = !message.includes("Fake Client Org") && !message.includes("+70000000000");
   const aiContextOkay = aiCallCount === aiCallsBefore + 1 &&
     JSON.stringify(lastAiUserMessages) === JSON.stringify(expectedAiUserMessages);
