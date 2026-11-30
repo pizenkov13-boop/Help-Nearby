@@ -51,6 +51,8 @@ globalThis.fetch = async (input, init) => {
     }
     const misreadAfterSearch = activeCase?.id === "model-access-after-houston" && lastAiUserMessages.length > 1;
     const secondOpinion = lastAiSystemPrompt.startsWith("Answer questions about how to receive help");
+    const savedTopicFollowUp = activeCase?.id === "model-access-saved-topic";
+    const receivedFoodTopic = secondOpinion && lastAiSystemPrompt.includes("last help answer: access (food)");
     const contextualFollowUp = activeCase?.id === "model-access-contextual-followup";
     const topicReachedModel = secondOpinion && lastAiUserMessages.length === 3 &&
       lastAiUserMessages[1] === visitQuestion;
@@ -71,6 +73,7 @@ globalThis.fetch = async (input, init) => {
       ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
       action: activeCase?.id === "model-guide" ? "guide" : activeCase?.id === "model-ranking" ? "ranking" : null,
       ...(activeCase?.id.startsWith("model-access-") ? { action: "access" } : {}),
+      ...(savedTopicFollowUp ? { action: receivedFoodTopic ? "access" : null, category: null, answer: receivedFoodTopic ? activeCase?.contains : null } : {}),
       ...(contextualFollowUp ? { action: topicReachedModel ? "access" : null, answer: topicReachedModel ? activeCase?.contains : null } : {}),
       ...(misreadAfterSearch ? { action: "search", category: null, place: "Houston" } : {}),
       ...(activeCase?.id === "model-access-after-houston" && secondOpinion ? { answer: activeCase.contains } : {}),
@@ -277,6 +280,7 @@ rows.push({
   details: "status=" + providerError.status + " reply=" + (providerBody.message ?? providerBody.error ?? "").slice(0, 80),
 });
 const { translations } = await import("../lib/i18n/translations");
+let savedTopic: unknown;
 for (const [index, scenario] of [
   { id: "model-guide", messages: ["Что умеет ваш сервис?"], expected: translations.ru.howItWorksStep1Description },
   { id: "guide-without-ai", messages: ["как работает сайт"], expected: translations.ru.howItWorksStep3Description },
@@ -287,6 +291,8 @@ for (const [index, scenario] of [
   { id: "ranking-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?", "это и есть близжайший"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-ranking", messages: ["Найди организации в Берлине", "Более близкого варианта в итоге не было?"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-access-food", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const },
+  { id: "model-access-saved-topic", messages: ["думаешь?", "ну крч я пошел?", "ну думаешь лучше идти чем сидеть тут у биг бэна?"], expected: "Имеет смысл идти, когда знаешь, что там сейчас выдают еду. Если карточка указывает телефон, уточни расписание раздачи перед выходом.", useSavedTopic: true },
+  { id: "city-search-clears-topic", messages: ["помощь в марселе"], expected: "40.0 км", geocode: "марселе", useSavedTopic: true },
   { id: "model-access-after-houston", messages: [visitQuestion, "пункты помощи в Houston", visitQuestion], expected: "Открытый пункт может выдавать еду в отдельные часы. Уточните перед визитом, есть ли сегодня раздача и можно ли прийти без записи.", category: "food" as const, hasSearchResults: true, retries: true },
   { id: "model-access-after-invalid-output", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, retries: true },
   { id: "model-access-food-followup", messages: ["Нашли продуктовую помощь в городе", "Получается, у всех есть право на порцию?"], expected: translations.ru.chatFoodAccess, category: "food" as const },
@@ -315,16 +321,20 @@ for (const [index, scenario] of [
     body: JSON.stringify({
       messages: scenario.messages.map((content) => ({ role: "user", content })),
       hasSearchResults: scenario.hasSearchResults,
+      topic: scenario.useSavedTopic ? savedTopic : undefined,
       language: scenario.language ?? "ru",
     }),
   }));
-  const body = await reply.json() as { message?: string; error?: string };
+  const body = await reply.json() as { message?: string; error?: string; topic?: unknown };
+  if (scenario.id === "model-access-food") savedTopic = body.topic;
   const message = body.message ?? body.error;
   rows.push({
     id: scenario.id,
     status: reply.status === (scenario.status ?? 200) && message?.includes(scenario.expected) &&
       !message.includes("+70000000000") &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
+      (scenario.id !== "model-access-saved-topic" || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages) && JSON.stringify(body.topic) === JSON.stringify(savedTopic))) &&
+      (scenario.id !== "city-search-clears-topic" || body.topic === null) &&
       (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&
       (!scenario.contextualRetry || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages))) &&
       (!(scenario.hasSearchResults || scenario.id.startsWith("model-access-")) || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",

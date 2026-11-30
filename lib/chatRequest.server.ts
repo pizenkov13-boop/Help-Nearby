@@ -2,7 +2,8 @@ import "server-only";
 
 import { formatDistance, unitForCountry } from "@/lib/distanceFormatting";
 import type { ChatClientContext } from "@/lib/chatClientContext";
-import { answerHelpQuestion, resolveSearchIntent } from "@/lib/chatIntent.server";
+import { answerHelpQuestion, resolveSearchIntent, type ChatTopic } from "@/lib/chatIntent.server";
+import { CATEGORIES } from "@/lib/categories";
 import {
   classifySensitiveIntent,
   chatProviderUnavailableMessage,
@@ -127,7 +128,12 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   }
 
   if (!body || typeof body !== "object") return response({ error: "Invalid request body." }, 400);
-  const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown; hasSearchResults?: unknown };
+  const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown; hasSearchResults?: unknown; topic?: Partial<ChatTopic> };
+  const saved = payload.topic;
+  const topic: ChatTopic | null = saved?.action === "access" || saved?.action === "guide" ? {
+    action: saved.action,
+    category: CATEGORIES.find((category) => category === saved.category) ?? null,
+  } : null;
   const map = readMapContext(payload.map);
   const userMessages = Array.isArray(payload.messages)
     ? payload.messages
@@ -156,14 +162,14 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
   let aiAvailable = false;
   try {
-    extracted = await resolveSearchIntent(userMessages, language);
+    extracted = await resolveSearchIntent(userMessages, language, topic);
     aiAvailable = extracted !== null;
     // Give ambiguous messages a second interpretation before asking for search details.
     if (!sensitive && (!extracted?.action || extracted.action === "search") &&
       !extracted?.placeFromLatestMessage && !namedPlace && !nearby && !followUp &&
       (isHelpTopic(query) || userMessages.length > 1)) {
       // A self-contained question can be checked on its own. An indirect reply needs its topic.
-      const guidance = await answerHelpQuestion(isHelpTopic(query) ? [query] : userMessages, language);
+      const guidance = await answerHelpQuestion(!topic && isHelpTopic(query) ? [query] : userMessages, language, topic);
       aiAvailable ||= guidance !== null;
       if (guidance?.action === "access" || guidance?.action === "guide") {
         extracted = { ...guidance, placeFromLatestMessage: false };
@@ -174,7 +180,11 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   }
   if (!sensitive && extracted?.action === "access") {
     const copy = translations[language];
-    return response({ message: extracted.answer ?? (extracted.category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess) });
+    const category = extracted.category ?? (topic?.action === "access" ? topic.category : null);
+    return response({
+      message: extracted.answer ?? (category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess),
+      topic: { action: "access", category },
+    });
   }
   const hasSearchResults = payload.hasSearchResults === true;
   const asksAboutRanking = /^(?:(?:so\s+)?is\s+(?:that|this|it)\b.*\b(?:closest|nearest)\b|(?:а\s+)?это\s+.*бли[зс]?жай)/iu.test(query);
@@ -188,6 +198,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     return response({
       message: extracted?.action === "guide" && extracted.answer ? extracted.answer
         : [guide.howItWorksStep1Description, guide.howItWorksStep2Description, guide.howItWorksStep3Description].join(" "),
+      topic: { action: "guide", category: null },
     });
   }
 
@@ -227,6 +238,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
       return errorResponse(language, 503, translations[language].chatAiUnavailable);
     }
     return response({
+      topic: sensitive || searchRequested ? null : topic,
       message: renderSafeChatReply({ query, intent, organizations: [], language, searchRequested: nearby || followUp }),
     });
   }
@@ -246,6 +258,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     const place = intent.place ?? activeMap?.place ?? translations[language].currentLocationLabel;
     const unit = unitForCountry(result.country, result.countryCode) ?? "km";
     return response({
+      topic: null,
       organizationIds: result.organizations.map((org) => org.id),
       radiusMeters: result.placeStatus === "resolved" && !result.place?.isCountry ? result.radiusMeters : null,
       message: renderSafeChatReply({
