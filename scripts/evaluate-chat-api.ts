@@ -33,6 +33,7 @@ let aiCallCount = 0;
 let lastAiUserMessages: string[] = [];
 let lastAiSystemPrompt = "";
 let lastGeocodeQueries: string[] = [];
+const visitQuestion = "то есть щас я приду и меня могут накормить если открыто ну ведь это помощь значит должны помочь";
 const previousFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input);
@@ -50,6 +51,9 @@ globalThis.fetch = async (input, init) => {
     }
     const misreadAfterSearch = activeCase?.id === "model-access-after-houston" && lastAiUserMessages.length > 1;
     const secondOpinion = lastAiSystemPrompt.startsWith("Answer questions about how to receive help");
+    const contextualFollowUp = activeCase?.id === "model-access-contextual-followup";
+    const topicReachedModel = secondOpinion && lastAiUserMessages.length === 3 &&
+      lastAiUserMessages[1] === visitQuestion;
     if (activeCase?.id === "model-access-slow-provider") {
       if (!secondOpinion) throw new DOMException("Timed out", "TimeoutError");
       await new Promise<void>((resolve, reject) => {
@@ -67,6 +71,7 @@ globalThis.fetch = async (input, init) => {
       ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
       action: activeCase?.id === "model-guide" ? "guide" : activeCase?.id === "model-ranking" ? "ranking" : null,
       ...(activeCase?.id.startsWith("model-access-") ? { action: "access" } : {}),
+      ...(contextualFollowUp ? { action: topicReachedModel ? "access" : null, answer: topicReachedModel ? activeCase?.contains : null } : {}),
       ...(misreadAfterSearch ? { action: "search", category: null, place: "Houston" } : {}),
       ...(activeCase?.id === "model-access-after-houston" && secondOpinion ? { answer: activeCase.contains } : {}),
       ...(activeCase?.id === "model-access-unsafe-output" ? { answer: "Call [this number](tel:+70000000000)." } : {}),
@@ -272,7 +277,6 @@ rows.push({
   details: "status=" + providerError.status + " reply=" + (providerBody.message ?? providerBody.error ?? "").slice(0, 80),
 });
 const { translations } = await import("../lib/i18n/translations");
-const visitQuestion = "то есть щас я приду и меня могут накормить если открыто ну ведь это помощь значит должны помочь";
 for (const [index, scenario] of [
   { id: "model-guide", messages: ["Что умеет ваш сервис?"], expected: translations.ru.howItWorksStep1Description },
   { id: "guide-without-ai", messages: ["как работает сайт"], expected: translations.ru.howItWorksStep3Description },
@@ -286,6 +290,7 @@ for (const [index, scenario] of [
   { id: "model-access-after-houston", messages: [visitQuestion, "пункты помощи в Houston", visitQuestion], expected: "Открытый пункт может выдавать еду в отдельные часы. Уточните перед визитом, есть ли сегодня раздача и можно ли прийти без записи.", category: "food" as const, hasSearchResults: true, retries: true },
   { id: "model-access-after-invalid-output", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, retries: true },
   { id: "model-access-food-followup", messages: ["Нашли продуктовую помощь в городе", "Получается, у всех есть право на порцию?"], expected: translations.ru.chatFoodAccess, category: "food" as const },
+  { id: "model-access-contextual-followup", messages: ["помощь в барселоне", visitQuestion, "думаешь?"], expected: "Да. Часы работы показывают, когда пункт открыт. Раздача еды может идти по отдельному расписанию.", category: "food" as const, contextualRetry: true },
   { id: "model-access-general", messages: ["Is the listing enough to know they’ll see me?"], expected: translations.en.chatServiceAccess, language: "en" as const },
   { id: "model-access-slow-provider", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, retries: true },
   { id: "guidance-provider-unavailable", messages: ["помощь в марселе", "Если пункт выдачи открыт, меня примут без записи?"], expected: translations.ru.chatAiUnavailable, status: 503 },
@@ -321,6 +326,7 @@ for (const [index, scenario] of [
       !message.includes("+70000000000") &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
       (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&
+      (!scenario.contextualRetry || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages))) &&
       (!(scenario.hasSearchResults || scenario.id.startsWith("model-access-")) || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",
     details: message?.slice(0, 120) ?? `status=${reply.status}`,
   });

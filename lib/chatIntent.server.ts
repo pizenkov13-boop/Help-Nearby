@@ -37,6 +37,7 @@ export async function resolveSearchIntent(userMessages: string[], language: Lang
     "A follow-up that only names a different location means repeat the search in that location. Use the newly named place and evidence from the last message. Carry over the category only if the previous search had one and the latest message does not change it.",
     "Use ranking when the user asks whether a result already shown was the closest, or how the results were ordered. A fresh request to find the closest place is search. For ranking, use null place and category.",
     "Use access when the user asks what to expect when visiting an organization, whether being open guarantees help, whether they can walk in, or what conditions apply. Recognize indirect questions and statements that ask you to confirm an assumption. Set category to the service being discussed when clear. A request for locations offering that service is search.",
+    "A short, context-dependent reply can ask for confirmation, a reason, or an explanation of the preceding topic. If it follows an access or guide question, continue that topic in the answer, even if the latest message alone has no help-related words.",
     "Set open_now=true only if the user asks for places open now.",
   ].join("\n");
   const content = await aiComplete(
@@ -61,16 +62,19 @@ export async function resolveSearchIntent(userMessages: string[], language: Lang
   };
 }
 
-/** Second opinion on the latest message alone when search evidence is missing. */
-export async function answerHelpQuestion(query: string, language: LanguageCode): Promise<ParsedChatIntent | null> {
+/** Second interpretation for questions that did not yield clear search parameters. */
+export async function answerHelpQuestion(userMessages: string[], language: LanguageCode): Promise<ParsedChatIntent | null> {
   if (!isAiConfigured()) return null;
+  const query = userMessages.at(-1);
+  if (!query) return null;
   const content = await aiComplete([
     { role: "system", content: [
       "Answer questions about how to receive help or use Help Nearby. Decide whether the latest message is asking for an explanation. Informal, rhetorical, and indirect questions count.",
+      "If the latest message asks for confirmation or more detail without restating the topic, use the most recent relevant user message to learn what they are asking about. A brief expression of doubt after a question about access asks you to clarify that subject. If there is no relevant topic in the conversation, return null.",
       'Return JSON only: {"action":"access" or "guide" or null,"category":"food" or null,"answer":"plain text or null"}. Choose null for a request to find locations, an unrelated question, or advice you cannot give.',
       `Answer in the user's language (${language}). ${answerInstructions}`,
     ].join(" ") },
-    { role: "user", content: query },
+    ...userMessages.slice(-3).map((content) => ({ role: "user" as const, content })),
   ], { temperature: 0, maxTokens: 350, timeoutMs: GUIDANCE_TIMEOUT_MS });
   if (!content) return null;
   const parsed = parseChatIntent(content, query);

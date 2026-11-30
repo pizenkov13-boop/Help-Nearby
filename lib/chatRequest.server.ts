@@ -162,10 +162,11 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     if (!sensitive && (!extracted?.action || extracted.action === "search") &&
       !extracted?.placeFromLatestMessage && !namedPlace && !nearby && !followUp &&
       (isHelpTopic(query) || userMessages.length > 1)) {
-      const standalone = await answerHelpQuestion(query, language);
-      aiAvailable ||= standalone !== null;
-      if (standalone?.action === "access" || standalone?.action === "guide") {
-        extracted = { ...standalone, placeFromLatestMessage: false };
+      // A self-contained question can be checked on its own. An indirect reply needs its topic.
+      const guidance = await answerHelpQuestion(isHelpTopic(query) ? [query] : userMessages, language);
+      aiAvailable ||= guidance !== null;
+      if (guidance?.action === "access" || guidance?.action === "guide") {
+        extracted = { ...guidance, placeFromLatestMessage: false };
       }
     }
   } catch {
