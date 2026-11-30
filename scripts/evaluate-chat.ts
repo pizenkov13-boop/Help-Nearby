@@ -9,7 +9,7 @@ interface EvalCase {
   language: LanguageCode;
   intent: { category: Category | null; place: string | null; openNow: boolean };
   priorUserMessages?: string[];
-  kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded";
+  kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded" | "expanded-empty";
   fixture?: string;
   contains: string;
   notContains?: string;
@@ -49,10 +49,11 @@ function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: st
     language: item.language,
     searchFailed: item.kind === "search-error",
     outcome: {
-      status: item.kind === "place-unresolved" ? "unresolved" : item.kind === "expanded" ? "expanded" : "resolved",
+      status: item.kind === "place-unresolved" ? "unresolved" : item.kind === "expanded" ? "expanded" : item.kind === "expanded-empty" ? "expanded-empty" : "resolved",
       placeNotResolved: "I couldn't identify that place. Please enter a more precise city or district.",
       searchUnavailable: "Search is temporarily unavailable. Try again in a moment.",
       noResultsInRadius: "I found no organizations within {radius} km of {place}. Our data there may be incomplete. I widened the search to {expandedRadius} km.",
+      noResultsAfterExpandedSearch: "No organizations were found within {radius} km or even within {expandedRadius} km of {place}. Our data for this area may be incomplete. Try a nearby larger city or search on the site map.",
       nearestInExpandedRadius: "Nearest option within the expanded radius ({distance}):",
       radiusKm: 8,
       expandedRadiusKm: 15,
@@ -62,7 +63,7 @@ function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: st
   const hasData = organizations.length > 0;
   const kindOkay =
     item.kind === "results" ? hasData :
-    item.kind === "place-unresolved" || item.kind === "search-error" || item.kind === "expanded" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
+    item.kind === "place-unresolved" || item.kind === "search-error" || item.kind === "expanded" || item.kind === "expanded-empty" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     item.kind === "no-results" ? message.toLowerCase().includes(item.language === "ru" ? "не найдено" : "no matching") :
     item.kind === "clarify" ? message.includes(item.language === "ru" ? "Какой вид помощи" : "What kind of help") :
     item.kind === "scope" ? !isHelpTopic(item.query) && message.toLowerCase().includes(item.contains.toLowerCase()) :

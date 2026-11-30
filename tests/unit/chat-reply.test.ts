@@ -87,3 +87,36 @@ test("intent parser rejects a place invented by the model and accepts a grounded
   );
   assert.equal(parseChatIntent("The answer is 555-0100", "Find food in Paris"), null);
 });
+
+test("intent parser preserves a user-named district and city in district-first order", () => {
+  assert.deepEqual(
+    parseChatIntent(
+      '{"category":"food","place":"Южное Бутово, Москва","open_now":false}',
+      "Хочу кушать, Москва, Южное Бутово",
+    ),
+    { category: "food", place: "Южное Бутово, Москва", openNow: false },
+  );
+});
+
+test("empty expanded search states both radii and suggests a larger city or map", () => {
+  const reply = renderSafeChatReply({
+    query: "Find food in Prokopyevsk",
+    intent: { category: "food", place: "Prokopyevsk", openNow: false },
+    organizations: [],
+    language: "en",
+    outcome: {
+      status: "expanded-empty",
+      placeNotResolved: "Place unresolved",
+      searchUnavailable: "Search unavailable",
+      noResultsInRadius: "No results in {radius} km.",
+      noResultsAfterExpandedSearch: "No organizations within {radius} km or even within {expandedRadius} km of {place}. Try a nearby larger city or search on the site map.",
+      nearestInExpandedRadius: "Nearest within expanded radius: {distance}",
+      radiusKm: 8,
+      expandedRadiusKm: 15,
+      place: "Prokopyevsk",
+    },
+  });
+  assert.match(reply, /within 8 km or even within 15 km of Prokopyevsk/);
+  assert.match(reply, /nearby larger city or search on the site map/);
+  assert.doesNotMatch(reply, /widened the search/);
+});

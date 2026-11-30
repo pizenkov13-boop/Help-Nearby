@@ -54,7 +54,8 @@ function fallbackPlace(messages: string[]): string | null {
   for (const message of [...messages].reverse()) {
     const commaParts = message.split(",").map((part) => part.trim()).filter(Boolean);
     if (commaParts.length > 1) {
-      const candidate = commaParts.slice(1).join(", ").replace(/[.!?]+$/, "").trim();
+      const locationParts = commaParts.slice(1).map((part) => part.replace(/[.!?]+$/, "").trim());
+      const candidate = (locationParts.length === 2 ? locationParts.reverse() : locationParts).join(", ").trim();
       if (candidate) return candidate;
     }
     const englishPlace = message.match(/\b(?:in|near|around)\s+([^,.!?]+(?:,\s*[^.!?]+)?)\s*[.!?]*$/i);
@@ -173,16 +174,19 @@ export async function handleChatRequest(request: Request): Promise<Response> {
         outcome: {
           status: result.placeStatus === "unresolved"
             ? "unresolved"
-            : result.expandedFromRadiusMeters !== null
+            : result.expandedFromRadiusMeters !== null && result.organizations.length > 0
               ? "expanded"
+              : result.emptyExpandedFromRadiusMeters !== null
+                ? "expanded-empty"
               : result.placeStatus === "error" || result.providerFailed
                 ? "error"
                 : "resolved",
           placeNotResolved: translations[language].placeNotFound,
           searchUnavailable: translations[language].placeSearchFailed,
           noResultsInRadius: translations[language].chatNoResultsInRadius,
+          noResultsAfterExpandedSearch: translations[language].chatNoResultsExpandedEmpty,
           nearestInExpandedRadius: translations[language].chatNearestInExpandedRadius,
-          radiusKm: Math.round((result.expandedFromRadiusMeters ?? result.radiusMeters) / 1000),
+          radiusKm: Math.round((result.emptyExpandedFromRadiusMeters ?? result.expandedFromRadiusMeters ?? result.radiusMeters) / 1000),
           expandedRadiusKm: Math.round(result.radiusMeters / 1000),
           place: intent.place,
         },

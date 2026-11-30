@@ -22,23 +22,27 @@ const GEOCODE_TIMEOUT_MS = 4000;
 const CHAT_GEOCODE_TIMEOUT_MS = 15000;
 
 async function geocodePlace(place: string): Promise<GeocodedPlace | null> {
-  let value: GeocodedPlace | null = null;
-  try {
-    value = await nominatimSearchDetailed(place, GEOCODE_TIMEOUT_MS);
-  } catch {
-    // Nominatim can be rate-limited or temporarily unavailable; continue to Photon below.
-  }
-  if (!value) {
+  const parts = place.split(",").map((part) => part.trim()).filter(Boolean);
+  const cityFallback = parts.length > 1 ? parts.at(-1)! : place.trim();
+  const candidates = [...new Set([place.trim(), cityFallback])];
+
+  for (const candidate of candidates) {
+    try {
+      const detailed = await nominatimSearchDetailed(candidate, GEOCODE_TIMEOUT_MS);
+      if (detailed) return detailed;
+    } catch {
+      // Nominatim can be rate-limited or temporarily unavailable; continue to Photon below.
+    }
     try {
       const places = await nominatimSearchPlaces(
-        place,
+        candidate,
         1,
-        /[\u0400-\u04ff]/i.test(place) ? "ru" : "en",
+        /[\u0400-\u04ff]/i.test(candidate) ? "ru" : "en",
         6000,
       );
       const first = places?.[0];
       if (first) {
-        value = {
+        return {
           lat: first.lat,
           lng: first.lng,
           country: first.country,
@@ -50,31 +54,28 @@ async function geocodePlace(place: string): Promise<GeocodedPlace | null> {
       // Photon and Nominatim failures are handled as unresolved geocoding below.
     }
   }
-  if (!value) {
-    // Preserve the known-city and spelling-variant fallback if both direct geocoders return no result.
-    try {
-      const coords = await Promise.race([
-        resolvePlaceCoordinates(place),
-        new Promise<null>((resolve) =>
-          setTimeout(() => resolve(null), CHAT_GEOCODE_TIMEOUT_MS),
-        ),
-      ]);
-      if (coords) {
-        const reverse = await nominatimReverse(coords.lat, coords.lng).catch(
-          () => null,
-        );
-        value = {
-          ...coords,
-          country: reverse?.country ?? null,
-          countryCode: reverse?.countryCode ?? null,
-          isCountry: false,
-        };
-      }
-    } catch {
-      // Do not let one geocoder failure cancel the chat search.
+
+  // Keep the city-only known-city/spelling fallback when both direct geocoders return no result.
+  try {
+    const coords = await Promise.race([
+      resolvePlaceCoordinates(cityFallback),
+      new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), CHAT_GEOCODE_TIMEOUT_MS),
+      ),
+    ]);
+    if (coords) {
+      const reverse = await nominatimReverse(coords.lat, coords.lng).catch(() => null);
+      return {
+        ...coords,
+        country: reverse?.country ?? null,
+        countryCode: reverse?.countryCode ?? null,
+        isCountry: false,
+      };
     }
+  } catch {
+    // Do not let one geocoder failure cancel the chat search.
   }
-  return value;
+  return null;
 }
 
 const defaultDeps: ChatSearchDeps = {
@@ -101,10 +102,14 @@ export async function searchForChat(
       geocodeTimeoutMs: CHAT_GEOCODE_TIMEOUT_MS,
       resolvedPlace: result.place ?? undefined,
     });
+    const expandedOrganizations = [...expanded.organizations]
+      .sort((a, b) => distanceMiles(a.distance) - distanceMiles(b.distance))
+      .slice(0, 1);
     finalResult = {
       ...expanded,
-      organizations: [...expanded.organizations].sort((a, b) => distanceMiles(a.distance) - distanceMiles(b.distance)).slice(0, 1),
-      expandedFromRadiusMeters: result.radiusMeters,
+      organizations: expandedOrganizations,
+      expandedFromRadiusMeters: expandedOrganizations.length > 0 ? result.radiusMeters : null,
+      emptyExpandedFromRadiusMeters: expandedOrganizations.length === 0 ? result.radiusMeters : null,
     };
   }
   const { counts } = finalResult;

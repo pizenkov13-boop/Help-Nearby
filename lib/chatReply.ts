@@ -205,10 +205,11 @@ export function renderSafeChatReply(args: {
   language: LanguageCode;
   searchFailed?: boolean;
   outcome?: {
-    status: "unresolved" | "expanded" | "resolved" | "error";
+    status: "unresolved" | "expanded" | "expanded-empty" | "resolved" | "error";
     placeNotResolved: string;
     searchUnavailable: string;
     noResultsInRadius: string;
+    noResultsAfterExpandedSearch: string;
     nearestInExpandedRadius: string;
     radiusKm: number;
     expandedRadiusKm: number;
@@ -238,6 +239,12 @@ export function renderSafeChatReply(args: {
   if (!intent.category) return t.askCategory;
   if (searchFailed) return outcome?.searchUnavailable ?? t.providerError;
   if (outcome?.status === "unresolved") return outcome.placeNotResolved;
+  if (outcome?.status === "expanded-empty") {
+    return outcome.noResultsAfterExpandedSearch
+      .replace("{radius}", String(outcome.radiusKm))
+      .replace("{place}", outcome.place)
+      .replace("{expandedRadius}", String(outcome.expandedRadiusKm));
+  }
   if (outcome?.status === "expanded") {
     const intro = outcome.noResultsInRadius
       .replace("{radius}", String(outcome.radiusKm))

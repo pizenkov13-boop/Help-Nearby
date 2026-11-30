@@ -89,6 +89,7 @@ export interface ChatSearchResult {
   radiusMeters: number;
   providerFailed: boolean;
   expandedFromRadiusMeters: number | null;
+  emptyExpandedFromRadiusMeters: number | null;
 }
 
 async function settle<T>(
@@ -168,7 +169,7 @@ export async function searchAllSources(
 
   const searched = Boolean(input.place || location || country);
   if (!searched) {
-    return { organizations: [], counts, place, country, searched, placeStatus: input.place ? (geocodeFailed ? "error" : "unresolved") : "not-needed", radiusMeters, providerFailed: geocodeFailed, expandedFromRadiusMeters: null };
+    return { organizations: [], counts, place, country, searched, placeStatus: input.place ? (geocodeFailed ? "error" : "unresolved") : "not-needed", radiusMeters, providerFailed: geocodeFailed, expandedFromRadiusMeters: null, emptyExpandedFromRadiusMeters: null };
   }
 
   // 2. Query every source in parallel; each fails independently.
@@ -257,7 +258,7 @@ export async function searchAllSources(
     countryLevel: SOURCE_RANK[source] === 2,
   }));
 
-  return { organizations, counts, place, country, searched, placeStatus: place ? "resolved" : input.place ? (geocodeFailed ? "error" : "unresolved") : "not-needed", radiusMeters, providerFailed, expandedFromRadiusMeters: null };
+  return { organizations, counts, place, country, searched, placeStatus: place ? "resolved" : input.place ? (geocodeFailed ? "error" : "unresolved") : "not-needed", radiusMeters, providerFailed, expandedFromRadiusMeters: null, emptyExpandedFromRadiusMeters: null };
 }
 
 async function settleWithStatus<T>(promise: Promise<T>, fallback: T, timeoutMs: number): Promise<{ value: T; failed: boolean }> {

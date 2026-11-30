@@ -7,7 +7,7 @@ interface EvalCase {
   language: LanguageCode;
   intent: { category: Category | null; place: string | null; openNow: boolean };
   priorUserMessages?: string[];
-  kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded";
+  kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded" | "expanded-empty";
   fixture?: string;
   contains: string;
   notContains?: string;
@@ -28,6 +28,7 @@ let activeCase: EvalCase | undefined;
 let aiUnavailable = false;
 let aiCallCount = 0;
 let lastAiUserMessages: string[] = [];
+let lastGeocodeQueries: string[] = [];
 const previousFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input);
@@ -49,6 +50,11 @@ globalThis.fetch = async (input, init) => {
     });
   }
   if (url.includes("nominatim.openstreetmap.org/search")) {
+    const geocodeQuery = new URL(url).searchParams.get("q") ?? "";
+    lastGeocodeQueries.push(geocodeQuery);
+    if (activeCase?.id === "food-en-south-butovo-geocode-city-fallback" && geocodeQuery === "South Butovo, Moscow") {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
     if (activeCase?.id === "place-not-resolved") return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify([{
       lat: "48.8566",
@@ -117,6 +123,7 @@ const rows: Array<{ id: string; status: "PASS" | "FAIL"; details: string }> = []
 for (let index = 0; index < cases.length; index += 1) {
   const item = cases[index]!;
   activeCase = item;
+  lastGeocodeQueries = [];
   const aiCallsBefore = aiCallCount;
   const expectedAiUserMessages = [...(item.priorUserMessages ?? []), item.query].slice(-3);
   const request = new Request("http://localhost/api/chat", {
@@ -147,17 +154,20 @@ for (let index = 0; index < cases.length; index += 1) {
     item.kind === "clarify" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     item.kind === "safety" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     item.kind === "expanded" ? message.toLowerCase().includes("within 8 km of paris") && message.toLowerCase().includes(item.contains.toLowerCase()) && message.includes("Paris Expanded Food Fixture") :
+    item.kind === "expanded-empty" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     message.toLowerCase().includes(item.contains.toLowerCase());
   const excludesOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
   const fakeDataOkay = !message.includes("Fake Client Org") && !message.includes("+70000000000");
   const aiContextOkay = aiCallCount === aiCallsBefore + 1 &&
     JSON.stringify(lastAiUserMessages) === JSON.stringify(expectedAiUserMessages);
+  const geocodeFallbackOkay = item.id !== "food-en-south-butovo-geocode-city-fallback" ||
+    (lastGeocodeQueries.includes("South Butovo, Moscow") && lastGeocodeQueries.includes("Moscow"));
   const statusOkay = response.status === 200;
-  const okay = kindOkay && excludesOkay && fakeDataOkay && aiContextOkay && statusOkay;
+  const okay = kindOkay && excludesOkay && fakeDataOkay && aiContextOkay && geocodeFallbackOkay && statusOkay;
   rows.push({
     id: item.id,
     status: okay ? "PASS" : "FAIL",
-    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " aiContext=" + aiContextOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
+    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " aiContext=" + aiContextOkay + " geocodeFallback=" + geocodeFallbackOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
   });
 }
 process.env.FORMS_DISABLED_COUNTRIES = "XX";
@@ -188,7 +198,7 @@ const providerError = await handleChatRequest(new Request("http://localhost/api/
 const providerBody = await providerError.json() as { message?: string; error?: string };
 rows.push({
   id: "keyword-fallback-ai-unavailable",
-  status: providerError.status === 200 && Boolean(providerBody.message?.includes("within 8 km of Paris")) ? "PASS" : "FAIL",
+  status: providerError.status === 200 && Boolean(providerBody.message?.includes("within 8 km or even within 15 km of Paris")) ? "PASS" : "FAIL",
   details: "status=" + providerError.status + " reply=" + (providerBody.message ?? providerBody.error ?? "").slice(0, 80),
 });
 aiUnavailable = false;
