@@ -39,6 +39,7 @@ export interface ChatSearchDeps {
     city: string | null;
     category: Category | null;
     location: UserLocation | null;
+    radiusMeters: number;
   }): Promise<Organization[]>;
   /** HDX + GDHO + ReliefWeb for a country, as three labelled batches. */
   verified(
@@ -177,7 +178,7 @@ export async function searchAllSources(
   const emptyVerified = { hdx: [], gdho: [], reliefweb: [] };
 
   const [supabaseResult, verifiedResult, overpassResult] = await Promise.all([
-    settleWithStatus(deps.supabase({ country, city, category: input.category, location }), [] as Organization[], timeoutMs),
+    settleWithStatus(deps.supabase({ country, city, category: input.category, location, radiusMeters }), [] as Organization[], timeoutMs),
     country
       ? settleWithStatus(deps.verified(country, countryCode), emptyVerified, timeoutMs)
       : Promise.resolve({ value: emptyVerified, failed: false }),

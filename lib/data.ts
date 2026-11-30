@@ -397,31 +397,23 @@ export interface ChatCatalogQuery {
   city: string | null;
   category: Category | null;
   location: UserLocation | null;
+  radiusMeters?: number;
 }
 
-/** Verified catalog rows for the AI chat, nearest first when coordinates are known. */
+/** Same eligible catalog records as the nearby map, nearest first when coordinates are known. */
 export async function fetchCatalogForChat(
   query: ChatCatalogQuery,
   limit = 30,
 ): Promise<Organization[]> {
-  const supabase = getSupabase();
-  if (!supabase) return [];
-
-  let request = supabase
-    .from("organizations")
-    .select("*")
-    .eq("verified", true)
-    .limit(1000);
-  if (query.country) request = request.ilike("country", query.country);
-  else if (query.city) request = request.ilike("city", `%${query.city}%`);
-  if (query.category) request = request.contains("category", [query.category]);
-
-  const { data, error } = await request;
-  if (error) throw new Error(error.message);
-
-  const orgs = ((data as DbOrganization[]) ?? []).map((row) =>
-    mapDbOrganization(row, query.location),
-  );
+  let orgs = await fetchOrganizations(query.location, {
+    country: query.country ?? undefined,
+    radiusMeters: query.location ? query.radiusMeters : undefined,
+    strict: true,
+  });
+  if (!query.country && query.city) {
+    const city = query.city.toLocaleLowerCase();
+    orgs = orgs.filter((org) => org.city.toLocaleLowerCase().includes(city));
+  }
   if (!query.location) return orgs.slice(0, limit);
 
   const here = query.location;

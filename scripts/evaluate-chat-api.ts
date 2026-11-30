@@ -82,6 +82,9 @@ globalThis.fetch = async (input, init) => {
   if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
     if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
     const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
+    if (activeCase?.id === "generic-help-helsinki-does-not-become-medical-only" && url.includes("verified=eq.true")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
+    }
     if (!item?.intent.category && item?.fixture !== "la-mixed" && item?.fixture !== "helsinki-mixed") {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
     }
