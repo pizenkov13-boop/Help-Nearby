@@ -124,7 +124,12 @@ export function ChatWidget() {
       text,
     };
 
-    const apiMessages = [{ role: "user" as const, content: text }];
+    const apiMessages = [
+      ...messages
+        .filter((message) => message.role === "user")
+        .map((message) => ({ role: "user" as const, content: message.text })),
+      { role: "user" as const, content: text },
+    ].slice(-3);
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -270,7 +275,10 @@ export function ChatWidget() {
               data-testid="chat-privacy-notice"
               className="mt-2 text-xs leading-snug text-slate-600 dark:text-gray-400"
             >
-              {t("chatPrivacyNotice")}
+              {t("chatPrivacyNotice")} {" "}
+              <a href="/privacy" className="font-medium underline underline-offset-2">
+                {t("chatPrivacyDetails")}
+              </a>
             </p>
             <p className="mt-1 text-xs leading-snug text-slate-500 dark:text-gray-500">
               {t("chatDisclaimer")}

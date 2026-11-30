@@ -88,6 +88,17 @@ const problems: string[] = [];
 auditSet("translations", Object.fromEntries(Object.entries(translations).map(([c, v]) => [c, flatten(v)])), problems, true);
 auditSet("copyPrivacy", Object.fromEntries(Object.entries(COPY_PRIVACY).map(([c, v]) => [c, flatten(v)])), problems, true);
 
+for (const code of LANGUAGE_CODES) {
+  const notice = translations[code].chatPrivacyNotice;
+  const details = translations[code].chatPrivacyDetails;
+  if (notice.length > 130) problems.push(`[translations] ${code}: chatPrivacyNotice should stay short`);
+  if (/api\.aitunnel\.ru/i.test(notice)) problems.push(`[translations] ${code}: provider domain must not appear in chatPrivacyNotice`);
+  if (!details.trim()) problems.push(`[translations] ${code}: chatPrivacyDetails is empty`);
+}
+if (translations.en.chatPrivacyNotice !== "Messages are processed by a third-party AI service. Do not enter personal data.") {
+  problems.push("[translations] en: chatPrivacyNotice does not match the approved short notice");
+}
+
 if (problems.length) {
   console.error(`i18n audit failed: ${problems.length} problem(s)\n` + problems.join("\n"));
   process.exit(1);

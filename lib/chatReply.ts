@@ -181,6 +181,9 @@ export function chatProviderUnavailableMessage(language: LanguageCode): string {
 }
 
 export function detectChatCategory(text: string): Category | null {
+  if (/\u043A\u0443\u0448\u0430\u0442\u044C|\u043F\u043E\u0435\u0441\u0442\u044C|\u0433\u043E\u043B\u043E\u0434\u0435\u043D|\u0445\u043E\u0447\u0443\s+\u0435\u0441\u0442\u044C/iu.test(text)) return "food";
+  if (/\u043F\u0435\u0440\u0435\u043D\u043E\u0447\u0435\u0432\u0430\u0442\u044C|\u043D\u043E\u0447\u043B\u0435\u0433|\u043D\u043E\u0447\u043B\u0435\u0436\u043A|\u0433\u0434\u0435\s+\u043F\u043E\u0441\u043F\u0430\u0442\u044C|\u043D\u0443\u0436\u043D\u043E\s+\u0433\u0434\u0435\s+\u043D\u043E\u0447\u0435\u0432\u0430\u0442\u044C/iu.test(text)) return "shelter";
+  if (/\b(?:sleep|overnight|place to stay|somewhere to stay|somewhere to sleep|bed for the night)\b/i.test(text)) return "shelter";
   const known = categoryPatterns.find(([, pattern]) => pattern.test(text))?.[0];
   if (known) return known;
   if (/\b(hébergement|hebergement|logement)\b/i.test(text)) return "shelter";
@@ -192,7 +195,7 @@ export function detectChatCategory(text: string): Category | null {
 }
 
 export function isHelpTopic(text: string): boolean {
-  return helpWords.test(text) || /\b(hungry|starving|need a bed|somewhere to sleep|place to sleep)\b/i.test(text);
+  return Boolean(detectChatCategory(text)) || helpWords.test(text) || /\b(hungry|starving|need a bed|somewhere to sleep|place to sleep|want to eat|need to eat)\b/i.test(text);
 }
 
 export function renderSafeChatReply(args: {

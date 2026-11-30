@@ -8,6 +8,7 @@ interface EvalCase {
   query: string;
   language: LanguageCode;
   intent: { category: Category | null; place: string | null; openNow: boolean };
+  priorUserMessages?: string[];
   kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded";
   fixture?: string;
   contains: string;
@@ -32,11 +33,14 @@ const fixtureRows: Record<string, SafeReplyOrganization[]> = {
   "food-paris-no-hours": [{ name: "Paris Food Fixture", address: "Fixture address 11", phone: "", hours: "", source: "fixture", countryLevel: false }],
   "food-paris": [{ name: "Paris Food Fixture", address: "Fixture address 12", phone: "+33000000012", hours: "10:00-17:00", source: "fixture", countryLevel: false }],
   "expanded-nearest": [{ name: "Paris Expanded Food Fixture", address: "Fixture address 13", phone: "", hours: "", source: "fixture", countryLevel: false, distance: "6.2 mi" }],
+  "food-south-butovo": [{ name: "South Butovo Food Fixture", address: "Fixture address 14", phone: "", hours: "", source: "fixture", countryLevel: false }],
+  "shelter-omsk": [{ name: "Omsk Shelter Fixture", address: "Fixture address 15", phone: "", hours: "", source: "fixture", countryLevel: false }],
+  "food-yakutsk": [{ name: "Yakutsk Food Fixture", address: "Fixture address 16", phone: "", hours: "", source: "fixture", countryLevel: false }],
 };
 
 function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: string } {
   const organizations = item.fixture ? fixtureRows[item.fixture] ?? [] : [];
-  const actualCategory = detectChatCategory(item.query);
+  const actualCategory = detectChatCategory([...(item.priorUserMessages ?? []), item.query].join(" "));
   const actualOpenNow = detectOpenNow(item.query);
   const message = renderSafeChatReply({
     query: item.query,
@@ -61,7 +65,7 @@ function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: st
     item.kind === "place-unresolved" || item.kind === "search-error" || item.kind === "expanded" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     item.kind === "no-results" ? message.toLowerCase().includes(item.language === "ru" ? "не найдено" : "no matching") :
     item.kind === "clarify" ? message.includes(item.language === "ru" ? "Какой вид помощи" : "What kind of help") :
-    item.kind === "scope" ? !isHelpTopic(item.query) && message.includes(item.language === "ru" ? "искать" : "only help find") :
+    item.kind === "scope" ? !isHelpTopic(item.query) && message.toLowerCase().includes(item.contains.toLowerCase()) :
     message.includes(item.contains);
   const categoryOkay = item.kind !== "results" || actualCategory === item.intent.category;
   const openNowOkay = !actualOpenNow || item.intent.openNow;

@@ -32,14 +32,18 @@ test.describe("Chat widget", () => {
     const notice = page.getByTestId("chat-privacy-notice");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("third-party AI service");
+    await expect(notice).toContainText("Do not enter personal data");
     await expect(notice).not.toContainText("api.aitunnel.ru");
+    await expect(notice.getByRole("link", { name: "Details" })).toHaveAttribute("href", "/privacy");
   });
 
   test("the privacy notice exists in every language and does not expose the provider domain", () => {
     for (const { code } of LANGUAGES) {
       const text = translations[code].chatPrivacyNotice;
       expect(text?.length, code).toBeGreaterThan(20);
+      expect(text?.length, code).toBeLessThan(130);
       expect(text, code).not.toContain("api.aitunnel.ru");
+      expect(translations[code].chatPrivacyDetails?.length, code).toBeGreaterThan(0);
     }
   });
 
@@ -76,6 +80,28 @@ test.describe("Chat widget", () => {
 
     await panel.getByLabel("Close chat").click();
     await expect(panel).toBeHidden();
+  });
+
+  test("sends only the latest three user turns, never assistant replies, as search context", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "AI Assistant" }).click();
+    await page.getByRole("button", { name: "Got it" }).click();
+    const panel = page.locator(".fixed.bottom-24");
+    const input = panel.locator('input[type="text"]');
+
+    await input.fill("Where can I sleep in Omsk?");
+    await panel.getByLabel("Send").click();
+    await expect(panel.locator(".ml-auto").filter({ hasText: "Where can I sleep in Omsk?" })).toBeVisible();
+    await expect(panel.getByText(/E2E Test Food Bank/)).toBeVisible();
+
+    await input.fill("well then find");
+    await panel.getByLabel("Send").click();
+    await expect(panel.locator(".ml-auto").filter({ hasText: "well then find" })).toBeVisible();
+    expect(lastChatRequest?.messages?.map((message) => message.content)).toEqual([
+      "Where can I sleep in Omsk?",
+      "well then find",
+    ]);
+    expect(lastChatRequest?.messages?.every((message) => message.role === "user")).toBe(true);
   });
 
   test("shows localized welcome and disclaimer in Russian", async ({ page }) => {

@@ -65,6 +65,13 @@ test("advice, emergencies, open-now and categories are classified without genera
   assert.doesNotMatch(reply, /\b(?:112|911|999|103)\b/);
 });
 
+test("common Russian eating and overnight-stay requests map to food and shelter", () => {
+  assert.equal(detectChatCategory("Хочу кушать, Москва, Южное Бутово"), "food");
+  assert.equal(detectChatCategory("Где переночевать в Омске"), "shelter");
+  assert.equal(detectChatCategory("хочу кушать в Якутске"), "food");
+  assert.equal(detectChatCategory("Where can I sleep in Omsk?"), "shelter");
+});
+
 test("intent parser rejects a place invented by the model and accepts a grounded city", () => {
   assert.deepEqual(
     parseChatIntent('{"category":"food","place":"Paris","open_now":false}', "Find food in Paris"),
