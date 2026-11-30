@@ -31,6 +31,7 @@ let activeCase: EvalCase | undefined;
 let aiUnavailable = false;
 let aiCallCount = 0;
 let lastAiUserMessages: string[] = [];
+let lastAiSystemPrompt = "";
 let lastGeocodeQueries: string[] = [];
 const previousFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
@@ -43,15 +44,22 @@ globalThis.fetch = async (input, init) => {
     lastAiUserMessages = (requestBody.messages ?? [])
       .filter((message) => message.role === "user" && typeof message.content === "string")
       .map((message) => message.content!);
+    lastAiSystemPrompt = requestBody.messages?.find((message) => message.role === "system")?.content ?? "";
     if (aiUnavailable) {
       return new Response("provider unavailable", { status: 503 });
     }
     const misreadAfterSearch = activeCase?.id === "model-access-after-houston" && lastAiUserMessages.length > 1;
+    const secondOpinion = lastAiSystemPrompt.startsWith("Answer questions about how to receive help");
+    if (activeCase?.id === "model-access-after-invalid-output" && !secondOpinion) {
+      return new Response(JSON.stringify({ choices: [{ message: { content: "Output interrupted" } }] }));
+    }
     const content = JSON.stringify({
       ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
       action: activeCase?.id === "model-guide" ? "guide" : activeCase?.id === "model-ranking" ? "ranking" : null,
       ...(activeCase?.id.startsWith("model-access-") ? { action: "access" } : {}),
       ...(misreadAfterSearch ? { action: "search", category: null, place: "Houston" } : {}),
+      ...(activeCase?.id === "model-access-after-houston" && secondOpinion ? { answer: activeCase.contains } : {}),
+      ...(activeCase?.id === "model-access-unsafe-output" ? { answer: "Call [this number](tel:+70000000000)." } : {}),
       place_evidence: activeCase?.placeEvidence ?? null,
       open_now: activeCase?.intent.openNow ?? false,
     });
@@ -200,7 +208,7 @@ for (let index = 0; index < cases.length; index += 1) {
   const excludesOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
   const extraFixtureOkay = !item.alsoContains || message.toLowerCase().includes(item.alsoContains.toLowerCase());
   const fakeDataOkay = !message.includes("Fake Client Org") && !message.includes("+70000000000");
-  const aiContextOkay = aiCallCount === aiCallsBefore + 1 &&
+  const aiContextOkay = aiCallCount === aiCallsBefore + (item.id === "vague-request" ? 2 : 1) &&
     JSON.stringify(lastAiUserMessages) === JSON.stringify(expectedAiUserMessages);
   const geocodeFallbackOkay = item.id !== "food-en-south-butovo-geocode-city-fallback" ||
     (lastGeocodeQueries.includes("South Butovo, Moscow") && lastGeocodeQueries.includes("Moscow"));
@@ -265,9 +273,11 @@ for (const [index, scenario] of [
   { id: "ranking-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?", "это и есть близжайший"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-ranking", messages: ["Найди организации в Берлине", "Более близкого варианта в итоге не было?"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-access-food", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const },
-  { id: "model-access-after-houston", messages: [visitQuestion, "пункты помощи в Houston", visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, hasSearchResults: true, retries: true },
+  { id: "model-access-after-houston", messages: [visitQuestion, "пункты помощи в Houston", visitQuestion], expected: "Открытый пункт может выдавать еду в отдельные часы. Уточните перед визитом, есть ли сегодня раздача и можно ли прийти без записи.", category: "food" as const, hasSearchResults: true, retries: true },
+  { id: "model-access-after-invalid-output", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, retries: true },
   { id: "model-access-food-followup", messages: ["Нашли продуктовую помощь в городе", "Получается, у всех есть право на порцию?"], expected: translations.ru.chatFoodAccess, category: "food" as const },
   { id: "model-access-general", messages: ["Is the listing enough to know they’ll see me?"], expected: translations.en.chatServiceAccess, language: "en" as const },
+  { id: "model-access-unsafe-output", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const },
 ].entries()) {
   aiUnavailable = !scenario.id.startsWith("model-") && scenario.id !== "city-switch-stale-ai";
   lastGeocodeQueries = [];
@@ -294,8 +304,9 @@ for (const [index, scenario] of [
   rows.push({
     id: scenario.id,
     status: reply.ok && message?.includes(scenario.expected) &&
+      !message.includes("+70000000000") &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
-      (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion)) &&
+      (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&
       (!(scenario.hasSearchResults || scenario.id.startsWith("model-access-")) || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",
     details: message?.slice(0, 120) ?? `status=${reply.status}`,
   });

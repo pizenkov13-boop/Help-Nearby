@@ -2,7 +2,7 @@ import "server-only";
 
 import { formatDistance, unitForCountry } from "@/lib/distanceFormatting";
 import type { ChatClientContext } from "@/lib/chatClientContext";
-import { resolveSearchIntent } from "@/lib/chatIntent.server";
+import { answerHelpQuestion, resolveSearchIntent } from "@/lib/chatIntent.server";
 import {
   classifySensitiveIntent,
   chatProviderUnavailableMessage,
@@ -155,20 +155,22 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   const namedPlace = fallbackPlace([query]);
   let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
   try {
-    extracted = await resolveSearchIntent(userMessages);
-    // Search history can bias the model when the latest message asks about the service itself.
-    if (!sensitive && userMessages.length > 1 && extracted &&
-      (extracted.action === null || extracted.action === "search") &&
-      !extracted.placeFromLatestMessage && !namedPlace && !nearby && !followUp) {
-      const standalone = await resolveSearchIntent([query], 2500);
-      if (standalone?.action === "access") extracted = standalone;
+    extracted = await resolveSearchIntent(userMessages, language);
+    // Give ambiguous messages a second interpretation before asking for search details.
+    if (!sensitive && (!extracted?.action || extracted.action === "search") &&
+      !extracted?.placeFromLatestMessage && !namedPlace && !nearby && !followUp &&
+      (isHelpTopic(query) || userMessages.length > 1)) {
+      const standalone = await answerHelpQuestion(query, language);
+      if (standalone?.action === "access" || standalone?.action === "guide") {
+        extracted = { ...standalone, placeFromLatestMessage: false };
+      }
     }
   } catch {
     // Search and site guidance can fall back to local interpretation.
   }
   if (!sensitive && extracted?.action === "access") {
     const copy = translations[language];
-    return response({ message: extracted.category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess });
+    return response({ message: extracted.answer ?? (extracted.category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess) });
   }
   const hasSearchResults = payload.hasSearchResults === true;
   const asksAboutRanking = /^(?:(?:so\s+)?is\s+(?:that|this|it)\b.*\b(?:closest|nearest)\b|(?:а\s+)?это\s+.*бли[зс]?жай)/iu.test(query);
@@ -180,7 +182,8 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   if (!sensitive && (extracted?.action === "guide" || asksHowToUseSite(query))) {
     const guide = translations[language];
     return response({
-      message: [guide.howItWorksStep1Description, guide.howItWorksStep2Description, guide.howItWorksStep3Description].join(" "),
+      message: extracted?.action === "guide" && extracted.answer ? extracted.answer
+        : [guide.howItWorksStep1Description, guide.howItWorksStep2Description, guide.howItWorksStep3Description].join(" "),
     });
   }
 
@@ -216,6 +219,9 @@ export async function handleChatRequest(request: Request): Promise<Response> {
 
   const activeMap = map && (intent.place || searchRequested || intent.category) ? map : null;
   if (!intent.place && !activeMap) {
+    if (!sensitive && !extracted && !intent.category && !nearby && !followUp && isHelpTopic(query)) {
+      return errorResponse(language, 503);
+    }
     return response({
       message: renderSafeChatReply({ query, intent, organizations: [], language, searchRequested: nearby || followUp }),
     });
