@@ -75,6 +75,7 @@ export function ChatWidget() {
     },
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const hasSearchResults = useRef(false);
   // Phones: the panel is full-screen and follows the visual viewport (keyboard-aware).
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
 
@@ -145,14 +146,15 @@ export function ChatWidget() {
           messages: apiMessages,
           map: getChatContext(),
           language,
+          hasSearchResults: hasSearchResults.current,
         }),
         signal: AbortSignal.timeout(37000),
       });
 
       const responseText = await res.text();
-      let data: { message?: string; error?: string } | null = null;
+      let data: { message?: string; error?: string; organizationIds?: string[]; radiusMeters?: number | null } | null = null;
       try {
-        data = JSON.parse(responseText) as { message?: string; error?: string };
+        data = JSON.parse(responseText);
       } catch {
         // Hosting gateways can return an HTML timeout page; keep the chat error localized.
       }
@@ -161,6 +163,10 @@ export function ChatWidget() {
       if (!res.ok) {
         apiErrorMessage = data.error ?? t("chatError");
         throw new Error("chat_request_failed");
+      }
+
+      if (Array.isArray(data.organizationIds)) {
+        hasSearchResults.current = data.organizationIds.length > 0 && typeof data.radiusMeters === "number";
       }
 
       setMessages((prev) => [

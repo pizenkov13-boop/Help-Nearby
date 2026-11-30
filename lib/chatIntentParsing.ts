@@ -2,7 +2,7 @@ import type { Category } from "@/lib/types";
 import { detectOpenNow } from "@/lib/chatReply";
 
 export interface ParsedChatIntent {
-  action: "search" | "guide" | null;
+  action: "search" | "guide" | "ranking" | null;
   category: Category | null;
   place: string | null;
   openNow: boolean;
@@ -72,7 +72,7 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
     const place = placeIsGrounded && !/^(?:me|us|nearby|меня|нас|мной|нами|рядом|поблизости)$/iu.test(candidate)
       ? candidate : null;
     return {
-      action: parsed.action === "search" || parsed.action === "guide" ? parsed.action : null,
+      action: parsed.action === "search" || parsed.action === "guide" || parsed.action === "ranking" ? parsed.action : null,
       category,
       place,
       openNow: parsed.open_now === true || detectOpenNow(query),

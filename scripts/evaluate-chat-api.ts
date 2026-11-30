@@ -48,7 +48,7 @@ globalThis.fetch = async (input, init) => {
     }
     const content = JSON.stringify({
       ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
-      action: activeCase?.id === "model-guide" ? "guide" : null,
+      action: activeCase?.id === "model-guide" ? "guide" : activeCase?.id === "model-ranking" ? "ranking" : null,
       place_evidence: activeCase?.placeEvidence ?? null,
       open_now: activeCase?.intent.openNow ?? false,
     });
@@ -86,7 +86,7 @@ globalThis.fetch = async (input, init) => {
     if (activeCase?.id === "generic-help-helsinki-does-not-become-medical-only" && url.includes("verified=eq.true")) {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
     }
-    if (!item?.intent.category && item?.fixture !== "la-mixed" && item?.fixture !== "helsinki-mixed") {
+    if (!item || (!item.intent.category && !["la-mixed", "helsinki-mixed", "novokuznetsk"].includes(item.fixture ?? ""))) {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
     }
     if (item?.fixture === "la-mixed" || item?.fixture === "helsinki-mixed") {
@@ -127,7 +127,7 @@ globalThis.fetch = async (input, init) => {
       id: 9001,
       slug: "evaluation-" + item.intent.category,
       name,
-      category: [item.intent.category],
+      category: [item.intent.category ?? "medical"],
       description: "",
       address: "Fixture address",
       city: item.intent.place,
@@ -256,13 +256,18 @@ for (const [index, scenario] of [
   { id: "guide-without-ai", messages: ["как работает сайт"], expected: translations.ru.howItWorksStep3Description },
   { id: "nearby-follows-city-without-ai", messages: ["Помощь рядом в Хельсинки", "А что рядом?"], expected: "Elielinaukion röntgen", fixture: "helsinki-mixed" },
   { id: "nearby-without-place-asks-for-city", messages: ["А что рядом?"], expected: "В каком городе" },
+  { id: "city-switch-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?"], expected: "Novokuznetsk Clinic Fixture", fixture: "novokuznetsk", geocode: "новокузнецке" },
+  { id: "city-switch-stale-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?"], expected: "Novokuznetsk Clinic Fixture", fixture: "novokuznetsk", geocode: "новокузнецке" },
+  { id: "ranking-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?", "это и есть близжайший"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
+  { id: "model-ranking", messages: ["Найди организации в Берлине", "Более близкого варианта в итоге не было?"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
 ].entries()) {
-  aiUnavailable = scenario.id !== "model-guide";
+  aiUnavailable = !["model-guide", "model-ranking", "city-switch-stale-ai"].includes(scenario.id);
+  lastGeocodeQueries = [];
   activeCase = {
     id: scenario.id,
     query: scenario.messages.at(-1)!,
     language: "ru",
-    intent: { category: null, place: null, openNow: false },
+    intent: { category: null, place: scenario.id === "city-switch-stale-ai" ? "Хельсинки" : null, openNow: false },
     kind: "results",
     contains: scenario.expected,
     fixture: scenario.fixture,
@@ -270,12 +275,17 @@ for (const [index, scenario] of [
   const reply = await handleChatRequest(new Request("http://localhost/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${index + 1}` },
-    body: JSON.stringify({ messages: scenario.messages.map((content) => ({ role: "user", content })) }),
+    body: JSON.stringify({
+      messages: scenario.messages.map((content) => ({ role: "user", content })),
+      hasSearchResults: scenario.hasSearchResults,
+    }),
   }));
   const { message } = await reply.json() as { message?: string };
   rows.push({
     id: scenario.id,
-    status: reply.ok && message?.includes(scenario.expected) ? "PASS" : "FAIL",
+    status: reply.ok && message?.includes(scenario.expected) &&
+      (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
+      (!scenario.hasSearchResults || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",
     details: message?.slice(0, 120) ?? `status=${reply.status}`,
   });
 }

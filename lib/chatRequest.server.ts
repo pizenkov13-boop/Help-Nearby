@@ -70,15 +70,22 @@ function fallbackPlace(messages: string[]): string | null {
   return null;
 }
 
-function fallbackIntent(userMessages: string[]) {
-  const query = userMessages.at(-1) ?? "";
-  const context = isFollowUp(query) ? userMessages : [query];
-  const searchText = context.join(" ");
-  const category = detectChatCategory(query) ?? detectChatCategory(searchText);
+function locationFollowUp(query: string): string | null {
+  return /^(?:(?:and\s+)?(?:in|near)|(?:а\s+)?(?:в|около))\s+[^.!?]{2,100}[.!?]*$/iu.test(query)
+    ? fallbackPlace([query]) : null;
+}
+
+function fallbackIntent(query: string, history: string[], followUp: boolean, placeOnly: string | null) {
+  const priorSearch = followUp || placeOnly ? history.findLast(isHelpTopic) : undefined;
+  const priorPlace = followUp
+    ? history.map((message) => isHelpTopic(message) ? fallbackPlace([message]) : locationFollowUp(message)).findLast(Boolean)
+    : null;
+  const category = detectChatCategory(query) ?? (priorSearch ? detectChatCategory(priorSearch) : null);
   return {
     category,
-    place: category || isFollowUp(query) || isHelpTopic(query) ? fallbackPlace(context) : null,
-    openNow: detectOpenNow(searchText),
+    place: placeOnly ?? (category || followUp || isHelpTopic(query) ? fallbackPlace([query]) : null)
+      ?? priorPlace ?? (priorSearch ? fallbackPlace([priorSearch]) : null),
+    openNow: detectOpenNow(query) || Boolean(priorSearch && detectOpenNow(priorSearch)),
   };
 }
 
@@ -120,7 +127,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   }
 
   if (!body || typeof body !== "object") return response({ error: "Invalid request body." }, 400);
-  const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown };
+  const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown; hasSearchResults?: unknown };
   const map = readMapContext(payload.map);
   const userMessages = Array.isArray(payload.messages)
     ? payload.messages
@@ -149,6 +156,13 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   } catch {
     // Search and site guidance can fall back to local interpretation.
   }
+  const hasSearchResults = payload.hasSearchResults === true;
+  const asksAboutRanking = /^(?:(?:so\s+)?is\s+(?:that|this|it)\b.*\b(?:closest|nearest)\b|(?:а\s+)?это\s+.*бли[зс]?жай)/iu.test(query);
+  if (!sensitive && (extracted?.action === "ranking" || asksAboutRanking)) {
+    return response({ message: hasSearchResults ? translations[language].chatRankingExplanation : renderSafeChatReply({
+      query, intent: { place: null, category: null, openNow: false }, organizations: [], language, searchRequested: true,
+    }) });
+  }
   if (!sensitive && (extracted?.action === "guide" || asksHowToUseSite(query))) {
     const guide = translations[language];
     return response({
@@ -158,8 +172,10 @@ export async function handleChatRequest(request: Request): Promise<Response> {
 
   const nearby = isNearbyRequest(query);
   const followUp = isFollowUp(query);
-  const fallback = fallbackIntent(userMessages);
-  const searchRequested = nearby || followUp || isHelpTopic(query) || extracted?.action === "search";
+  const history = userMessages.slice(0, -1);
+  const placeOnly = hasSearchResults || history.some(isHelpTopic) ? locationFollowUp(query) : null;
+  const fallback = fallbackIntent(query, history, followUp, placeOnly);
+  const searchRequested = nearby || followUp || Boolean(placeOnly) || isHelpTopic(query) || extracted?.action === "search";
   let intent: {
     category: "food" | "shelter" | "medical" | "clothing" | "volunteer" | null;
     place: string | null;
@@ -176,7 +192,8 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     const useActivePoint = nearby && map && !fallbackPlace([query]) && !extracted?.placeFromLatestMessage;
     intent = {
       category: broadHelpWithoutCategory ? null : fallback.category ?? extracted?.category ?? null,
-      place: useActivePoint ? null : extracted?.place ?? fallback.place,
+      place: useActivePoint ? null : placeOnly && !extracted?.placeFromLatestMessage
+        ? placeOnly : extracted?.place ?? fallback.place,
       openNow: fallback.openNow || Boolean(extracted?.openNow),
     };
     // A short greeting or joke must not become a search because of a guessed category.

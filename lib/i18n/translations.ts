@@ -86,6 +86,7 @@ export type TranslationKey =
   | "chatErrorRateLimit"
   | "chatNoResultsInRadius"
   | "chatSearchIncomplete"
+  | "chatRankingExplanation"
   | "chatNoResultsExpandedEmpty"
   | "chatNearestInExpandedRadius"
   | "locating"
@@ -459,6 +460,7 @@ const en: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Too many requests. Please wait a few minutes and try again.",
   chatNoResultsInRadius: "No matching organizations were found within {radius}.",
   chatSearchIncomplete: "Some sources are temporarily unavailable.",
+  chatRankingExplanation: "The first result is the closest one I found. I rank results by straight-line distance from your search location. Travel distance can differ.",
   chatNoResultsExpandedEmpty: "No organizations were found within {radius} km or even within {expandedRadius} km of {place}. Our data for this area may be incomplete. Try a nearby larger city or search on the site map.",
   chatNearestInExpandedRadius: "Nearest option within the expanded radius ({distance}):",
   locating: "Getting your location…",
@@ -848,6 +850,7 @@ const ru: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Слишком много запросов. Подождите несколько минут и попробуйте снова.",
   chatNoResultsInRadius: "В радиусе {radius} подходящих организаций не найдено.",
   chatSearchIncomplete: "Часть источников временно недоступна.",
+  chatRankingExplanation: "Первый пункт в списке — ближайший из найденных. Я сортирую результаты по расстоянию по прямой от точки поиска. По дороге расстояние может быть другим.",
   chatNoResultsExpandedEmpty: "В радиусе {radius} км и даже в радиусе {expandedRadius} км от места «{place}» организации не найдены. Данные для этого района могут быть неполными. Попробуйте указать ближайший крупный город или поискать на карте сайта.",
   chatNearestInExpandedRadius: "Ближайший вариант в расширенном радиусе ({distance}):",
   locating: "Определяем ваше местоположение…",
@@ -1247,6 +1250,7 @@ const es: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.",
   chatNoResultsInRadius: "No se encontraron organizaciones en un radio de {radius}.",
   chatSearchIncomplete: "Algunas fuentes no están disponibles temporalmente.",
+  chatRankingExplanation: "El primer resultado es el más cercano que encontré. Ordeno los resultados por distancia en línea recta desde el lugar de búsqueda. La distancia por carretera puede ser distinta.",
   chatNoResultsExpandedEmpty: "No se encontraron organizaciones ni en un radio de {radius} km ni de {expandedRadius} km alrededor de {place}. Es posible que nuestros datos de la zona estén incompletos. Prueba con una ciudad cercana más grande o busca en el mapa del sitio.",
   chatNearestInExpandedRadius: "Opcion mas cercana dentro del radio ampliado ({distance}):",
   locating: "Obteniendo tu ubicación…",
@@ -1646,6 +1650,7 @@ const fr: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Trop de requêtes. Veuillez patienter quelques minutes et réessayer.",
   chatNoResultsInRadius: "Aucune organisation correspondante dans un rayon de {radius}.",
   chatSearchIncomplete: "Certaines sources sont temporairement indisponibles.",
+  chatRankingExplanation: "Le premier résultat est le plus proche que j’ai trouvé. Je classe les résultats par distance à vol d’oiseau depuis le point de recherche. La distance réelle du trajet peut varier.",
   chatNoResultsExpandedEmpty: "Aucune organisation n’a été trouvée dans un rayon de {radius} km ni de {expandedRadius} km autour de {place}. Nos données pour cette zone peuvent être incomplètes. Essayez une grande ville proche ou la carte du site.",
   chatNearestInExpandedRadius: "Option la plus proche dans le rayon elargi ({distance}) :",
   locating: "Récupération de votre position…",
@@ -2046,6 +2051,7 @@ const de: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Zu viele Anfragen. Bitte warten Sie einige Minuten und versuchen Sie es erneut.",
   chatNoResultsInRadius: "Im Umkreis von {radius} wurden keine passenden Organisationen gefunden.",
   chatSearchIncomplete: "Einige Quellen sind vorübergehend nicht verfügbar.",
+  chatRankingExplanation: "Der erste Treffer ist der nächstgelegene, den ich gefunden habe. Ich sortiere nach Luftlinie vom Suchort. Die Wegstrecke kann davon abweichen.",
   chatNoResultsExpandedEmpty: "Im Umkreis von {radius} km und auch im erweiterten Umkreis von {expandedRadius} km um {place} wurden keine Organisationen gefunden. Unsere Daten für dieses Gebiet sind möglicherweise unvollständig. Versuchen Sie eine nahegelegene größere Stadt oder die Kartensuche auf der Website.",
   chatNearestInExpandedRadius: "Nachste Option im erweiterten Umkreis ({distance}):",
   locating: "Ihr Standort wird ermittelt…",
@@ -2447,6 +2453,7 @@ const zh: Record<TranslationKey, string> = {
   chatErrorRateLimit: "请求过多，请等待几分钟后再试。",
   chatNoResultsInRadius: "在 {radius} 范围内未找到符合条件的组织。",
   chatSearchIncomplete: "部分数据来源暂时不可用。",
+  chatRankingExplanation: "第一条是我找到的最近地点。结果按距离搜索地点的直线距离排序，实际出行距离可能不同。",
   chatNoResultsExpandedEmpty: "在{place}周边{radius}公里范围内，甚至扩大到{expandedRadius}公里，均未找到组织。该地区的数据可能不完整。请尝试附近更大的城市，或使用网站地图搜索。",
   chatNearestInExpandedRadius: "扩大范围内最近的机构（{distance}）：",
   locating: "正在获取您的位置…",
@@ -2831,6 +2838,7 @@ const ar: Record<TranslationKey, string> = {
   chatErrorRateLimit: "طلبات كثيرة جداً. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
   chatNoResultsInRadius: "لم أجد مؤسسات مطابقة ضمن نطاق {radius}.",
   chatSearchIncomplete: "بعض المصادر غير متاحة مؤقتًا.",
+  chatRankingExplanation: "النتيجة الأولى هي الأقرب من بين ما وجدته. أرتب النتائج حسب المسافة بخط مستقيم من نقطة البحث، وقد تختلف مسافة الطريق.",
   chatNoResultsExpandedEmpty: "لم نعثر على أي منظمة ضمن {radius} كم ولا ضمن {expandedRadius} كم حول {place}. قد تكون بياناتنا لهذه المنطقة غير مكتملة. جرّب مدينة أكبر قريبة أو البحث عبر خريطة الموقع.",
   chatNearestInExpandedRadius: "أقرب خيار ضمن النطاق الموسّع ({distance}):",
   locating: "جارٍ تحديد موقعك…",
