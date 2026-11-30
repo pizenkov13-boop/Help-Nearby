@@ -16,10 +16,11 @@ import {
   resolvePlaceCoordinates,
 } from "@/lib/nominatim.server";
 import { fetchChatOverpassForCategory } from "@/lib/overpass.server";
+import { getSupabaseConfigStatus } from "@/lib/supabase";
 import { fetchVerifiedCountryDirectory } from "@/lib/verifiedNearby.server";
 
-const GEOCODE_TIMEOUT_MS = 4000;
-const CHAT_GEOCODE_TIMEOUT_MS = 15000;
+const GEOCODE_TIMEOUT_MS = 2500;
+const CHAT_GEOCODE_TIMEOUT_MS = 9000;
 
 async function geocodePlace(place: string): Promise<GeocodedPlace | null> {
   const parts = place.split(",").map((part) => part.trim()).filter(Boolean);
@@ -38,7 +39,7 @@ async function geocodePlace(place: string): Promise<GeocodedPlace | null> {
         candidate,
         1,
         /[\u0400-\u04ff]/i.test(candidate) ? "ru" : "en",
-        6000,
+        3000,
       );
       const first = places?.[0];
       if (first) {
@@ -81,7 +82,12 @@ async function geocodePlace(place: string): Promise<GeocodedPlace | null> {
 const defaultDeps: ChatSearchDeps = {
   geocode: geocodePlace,
   reverse: (location) => nominatimReverse(location.lat, location.lng),
-  supabase: (args) => fetchCatalogForChat(args),
+  supabase: (args) => {
+    if (!getSupabaseConfigStatus().configured) {
+      throw new Error("Chat catalog is not configured");
+    }
+    return fetchCatalogForChat(args);
+  },
   verified: (country, countryCode) =>
     fetchVerifiedCountryDirectory(country, countryCode),
   overpass: (location, category, radius) =>
@@ -93,12 +99,14 @@ export async function searchForChat(
   input: ChatSearchInput,
 ): Promise<ChatSearchResult> {
   const result = await searchAllSources(input, defaultDeps, {
+    timeoutMs: 5000,
     geocodeTimeoutMs: CHAT_GEOCODE_TIMEOUT_MS,
   });
   let finalResult = result;
   if (result.placeStatus === "resolved" && !result.providerFailed && result.organizations.length === 0) {
     const expanded = await searchAllSources(input, defaultDeps, {
       radiusMeters: CHAT_EXPANDED_RADIUS_METERS,
+      timeoutMs: 5000,
       geocodeTimeoutMs: CHAT_GEOCODE_TIMEOUT_MS,
       resolvedPlace: result.place ?? undefined,
     });

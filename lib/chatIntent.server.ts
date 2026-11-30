@@ -29,7 +29,7 @@ export async function resolveSearchIntent(userMessages: string[]): Promise<ChatS
       { role: "system", content: systemPrompt },
       ...boundedMessages.map((content) => ({ role: "user" as const, content })),
     ],
-    { temperature: 0, maxTokens: 80, timeoutMs: 8000 },
+    { temperature: 0, maxTokens: 80, timeoutMs: 5000 },
   );
   const parseContext = boundedMessages.join("\n");
   const parsed = content ? parseChatIntent(content, parseContext) : null;

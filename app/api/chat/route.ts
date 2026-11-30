@@ -6,10 +6,18 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export async function POST(request: Request) {
-  const response = await handleChatRequest(request);
-  const body = await response.json();
-  return NextResponse.json(body, {
-    status: response.status,
-    headers: { "Cache-Control": "no-store" },
-  });
+  try {
+    const chatResponse = await handleChatRequest(request);
+    const body = await chatResponse.json();
+    return NextResponse.json(body, {
+      status: chatResponse.status,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch {
+    // Keep unexpected handler failures in the same JSON contract as normal chat responses.
+    return NextResponse.json({}, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
 }

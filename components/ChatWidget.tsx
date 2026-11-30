@@ -134,6 +134,7 @@ export function ChatWidget() {
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setIsLoading(true);
+    let apiErrorMessage: string | null = null;
 
     try {
       const res = await fetch("/api/chat", {
@@ -143,12 +144,21 @@ export function ChatWidget() {
           messages: apiMessages,
           language,
         }),
+        signal: AbortSignal.timeout(25000),
       });
 
-      const data = (await res.json()) as { message?: string; error?: string };
+      const responseText = await res.text();
+      let data: { message?: string; error?: string } | null = null;
+      try {
+        data = JSON.parse(responseText) as { message?: string; error?: string };
+      } catch {
+        // Hosting gateways can return an HTML timeout page; keep the chat error localized.
+      }
+      if (!data) throw new Error("invalid_chat_response");
 
       if (!res.ok) {
-        throw new Error(data.error ?? t("chatError"));
+        apiErrorMessage = data.error ?? t("chatError");
+        throw new Error("chat_request_failed");
       }
 
       setMessages((prev) => [
@@ -159,9 +169,8 @@ export function ChatWidget() {
           text: data.message ?? t("chatError"),
         },
       ]);
-    } catch (err) {
-      const errorText =
-        err instanceof Error ? err.message : t("chatError");
+    } catch {
+      const errorText = apiErrorMessage ?? t("chatError");
       setMessages((prev) => [
         ...prev,
         {
