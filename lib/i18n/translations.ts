@@ -376,6 +376,9 @@ export type TranslationKey =
   | "routeAllowLocation"
   | "routeDeniedHelp"
   | "routeDetails"
+  | "routePathLegend"
+  | "routeConnectorLegend"
+  | "routeApproximate"
   | "routeMin"
   | "routeHr"
   | "orgSheetClose"
@@ -757,6 +760,9 @@ const en: Record<TranslationKey, string> = {
   routeDeniedHelp: "Location access is blocked. Allow it in your browser settings, then try again.",
   routeFailed: "Could not build the route",
   routeRetry: "Retry",
+  routePathLegend: "Walking route",
+  routeConnectorLegend: "Short straight segment",
+  routeApproximate: "Approximate route",
   routeDetails: "Details",
   routeMin: "min",
   routeHr: "h",
@@ -1147,6 +1153,9 @@ const ru: Record<TranslationKey, string> = {
   routeDeniedHelp: "Доступ к местоположению закрыт. Разрешите его в настройках браузера и попробуйте снова.",
   routeFailed: "Не удалось построить маршрут",
   routeRetry: "Повторить",
+  routePathLegend: "Пешеходный маршрут",
+  routeConnectorLegend: "Короткий прямой участок",
+  routeApproximate: "Маршрут приблизительный",
   routeDetails: "Подробнее",
   routeMin: "мин",
   routeHr: "ч",
@@ -1537,6 +1546,9 @@ const es: Record<TranslationKey, string> = {
   routeDeniedHelp: "El acceso a la ubicación está bloqueado. Permítelo en los ajustes del navegador e inténtalo de nuevo.",
   routeFailed: "No se pudo trazar la ruta",
   routeRetry: "Reintentar",
+  routePathLegend: "Ruta a pie",
+  routeConnectorLegend: "Tramo recto corto",
+  routeApproximate: "Ruta aproximada",
   routeDetails: "Detalles",
   routeMin: "min",
   routeHr: "h",
@@ -1928,6 +1940,9 @@ const fr: Record<TranslationKey, string> = {
   routeDeniedHelp: "L'accès à la position est bloqué. Autorisez-le dans les réglages du navigateur, puis réessayez.",
   routeFailed: "Impossible de calculer l'itinéraire",
   routeRetry: "Réessayer",
+  routePathLegend: "Itinéraire piéton",
+  routeConnectorLegend: "Court segment en ligne droite",
+  routeApproximate: "Itinéraire approximatif",
   routeDetails: "Détails",
   routeMin: "min",
   routeHr: "h",
@@ -2320,6 +2335,9 @@ const de: Record<TranslationKey, string> = {
   routeDeniedHelp: "Der Standortzugriff ist blockiert. Erlauben Sie ihn in den Browsereinstellungen und versuchen Sie es erneut.",
   routeFailed: "Die Route konnte nicht berechnet werden",
   routeRetry: "Erneut versuchen",
+  routePathLegend: "Fußweg",
+  routeConnectorLegend: "Kurzes gerades Teilstück",
+  routeApproximate: "Ungefähre Route",
   routeDetails: "Details",
   routeMin: "Min.",
   routeHr: "Std.",
@@ -2696,6 +2714,9 @@ const zh: Record<TranslationKey, string> = {
   routeDeniedHelp: "定位权限已被阻止。请在浏览器设置中允许后重试。",
   routeFailed: "无法规划路线",
   routeRetry: "重试",
+  routePathLegend: "步行路线",
+  routeConnectorLegend: "短直线连接段",
+  routeApproximate: "近似路线",
   routeDetails: "详情",
   routeMin: "分钟",
   routeHr: "小时",
@@ -3084,6 +3105,9 @@ const ar: Record<TranslationKey, string> = {
   routeDeniedHelp: "تم حظر الوصول إلى الموقع. اسمح به من إعدادات المتصفح ثم حاول مرة أخرى.",
   routeFailed: "تعذر إنشاء المسار",
   routeRetry: "إعادة المحاولة",
+  routePathLegend: "مسار المشي",
+  routeConnectorLegend: "مقطع مستقيم قصير",
+  routeApproximate: "مسار تقريبي",
   routeDetails: "التفاصيل",
   routeMin: "د",
   routeHr: "س",

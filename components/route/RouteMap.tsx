@@ -3,12 +3,16 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import { getMapTileConfig } from "@/lib/mapTiles";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 interface RouteMapProps {
   origin: { lat: number; lng: number } | null;
   destination: { lat: number; lng: number };
   /** The walking route as [lat, lng] pairs. */
   line: [number, number][] | null;
+  startConnector: [[number, number], [number, number]] | null;
+  endConnector: [[number, number], [number, number]] | null;
+  approximate: boolean;
 }
 
 const destinationIcon = L.icon({
@@ -28,7 +32,8 @@ const originIcon = L.divIcon({
 });
 
 /** One small Leaflet map for the route screen: tiles, two markers and the route line. */
-export default function RouteMap({ origin, destination, line }: RouteMapProps) {
+export default function RouteMap({ origin, destination, line, startConnector, endConnector, approximate }: RouteMapProps) {
+  const { t } = useLanguage();
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -73,12 +78,33 @@ export default function RouteMap({ origin, destination, line }: RouteMapProps) {
       }).addTo(layer);
       points.push(...line);
     }
+    for (const connector of [startConnector, endConnector]) {
+      if (!connector) continue;
+      L.polyline(connector, {
+        color: "#135e96",
+        weight: 3,
+        opacity: 0.9,
+        dashArray: "5 7",
+        lineCap: "round",
+      }).addTo(layer);
+      points.push(...connector);
+    }
     if (points.length > 1) {
       map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 17 });
     } else {
       map.setView([destination.lat, destination.lng], 15);
     }
-  }, [origin, destination.lat, destination.lng, line]);
+  }, [origin, destination.lat, destination.lng, line, startConnector, endConnector]);
 
-  return <div ref={hostRef} className="rt-map" data-testid="route-map" />;
+  return (
+    <div ref={hostRef} className="rt-map" data-testid="route-map">
+      {line && line.length > 1 && (
+        <div className="rt-legend" data-testid="route-legend">
+          <span><i className="rt-legend-solid" />{t("routePathLegend")}</span>
+          {(startConnector || endConnector) && <span><i className="rt-legend-dashed" />{t("routeConnectorLegend")}</span>}
+          {approximate && <span className="rt-approximate" data-testid="route-approximate">{t("routeApproximate")}</span>}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -17,8 +17,9 @@ export interface SnappedPoint {
 export async function snapToNearestWalkingRoad(
   lng: number,
   lat: number,
-): Promise<SnappedPoint> {
-  const url = `${OSRM_NEAREST}/${lng},${lat}?number=1`;
+  strict = false,
+): Promise<SnappedPoint | null> {
+  const url = `${OSRM_NEAREST}/${lng},${lat}?number=1&radiuses=300`;
 
   try {
     const response = await fetch(url, {
@@ -28,11 +29,12 @@ export async function snapToNearestWalkingRoad(
 
     if (!response.ok) {
       console.warn("[osrmSnap] nearest HTTP", response.status);
-      return { lng, lat };
+      return strict ? null : { lng, lat };
     }
 
     const data = (await response.json()) as OsrmNearestResponse;
     const location = data.waypoints?.[0]?.location;
+    const maxDistanceMeters = strict ? 300 : 100;
 
     if (
       data.code === "Ok" &&
@@ -40,13 +42,13 @@ export async function snapToNearestWalkingRoad(
       location.length >= 2 &&
       Number.isFinite(location[0]) &&
       Number.isFinite(location[1]) &&
-      distanceMiles(lat, lng, location[1], location[0]) * 1609.344 <= 100
+      distanceMiles(lat, lng, location[1], location[0]) * 1609.344 <= maxDistanceMeters
     ) {
       return { lng: location[0], lat: location[1] };
     }
-  } catch (error) {
-    console.warn("[osrmSnap] nearest failed:", error);
+  } catch {
+    console.warn("[osrmSnap] nearest failed");
   }
 
-  return { lng, lat };
+  return strict ? null : { lng, lat };
 }

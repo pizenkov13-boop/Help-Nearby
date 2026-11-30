@@ -35,13 +35,14 @@ function parseRouteGeometry(route: OsrmRouteLeg): [number, number][] {
   );
 }
 
-function toRouteData(route: OsrmRouteLeg, mode: RoutingMode): RouteData {
+function toRouteData(route: OsrmRouteLeg, mode: RoutingMode, approximate = false): RouteData {
   return {
     coordinates: parseRouteGeometry(route),
     distanceKm: route.distance / 1000,
     durationMinutes: Math.max(1, Math.round(route.duration / 60)),
     mode,
     steps: [],
+    ...(approximate ? { approximate: true } : {}),
   };
 }
 
@@ -63,7 +64,7 @@ async function fetchRouteFromUrl(
   const data = (await response.json()) as OsrmRouteResponse;
 
   if (data.code !== "Ok" || !data.routes?.[0]) {
-    console.warn("[route] provider code", data.code, data.message);
+    console.warn("[route] provider code", data.code);
     return null;
   }
 
@@ -86,20 +87,28 @@ function extendRouteToExactEndpoints(
   fromLng: number,
   toLat: number,
   toLng: number,
+  approximate = false,
 ): RouteData {
-  const coords = [...route.coordinates];
-  if (coords.length === 0) return route;
+  const coords = route.coordinates;
+  if (coords.length < 2) throw new Error("No route geometry found.");
   const first = coords[0]!;
   const last = coords[coords.length - 1]!;
   const startGap = distanceMiles(first[0], first[1], fromLat, fromLng) * 1609.344;
   const endGap = distanceMiles(last[0], last[1], toLat, toLng) * 1609.344;
-  if (startGap > 300 || endGap > 300) throw new Error("Route endpoint is too far from the requested location.");
+  if (startGap > 200 || endGap > 300) throw new Error("Route endpoint is too far from the requested location.");
   const extraMeters = (startGap >= 10 ? startGap : 0) + (endGap >= 10 ? endGap : 0);
-  if (startGap >= 10) coords.unshift([fromLat, fromLng]);
-  if (endGap >= 10) coords.push([toLat, toLng]);
+  const startConnector = startGap >= 10
+    ? [[fromLat, fromLng], first] as [[number, number], [number, number]]
+    : null;
+  const endConnector = endGap >= 10
+    ? [last, [toLat, toLng]] as [[number, number], [number, number]]
+    : null;
   return {
     ...route,
     coordinates: coords,
+    startConnector,
+    endConnector,
+    ...(approximate ? { approximate: true } : {}),
     distanceKm: route.distanceKm + extraMeters / 1000,
     durationMinutes: Math.max(1, Math.round(route.durationMinutes + extraMeters / WALKING_SPEED_MS / 60)),
   };
@@ -116,18 +125,24 @@ export async function fetchSnappedWalkingRoute(
   toLng: number,
 ): Promise<RouteData> {
   const [from, to] = await Promise.all([
-    snapToNearestWalkingRoad(fromLng, fromLat),
-    snapToNearestWalkingRoad(toLng, toLat),
+    snapToNearestWalkingRoad(fromLng, fromLat, true),
+    snapToNearestWalkingRoad(toLng, toLat, true),
   ]);
+  if (!from || !to) throw new Error("Could not find a nearby walkable road.");
+  const startSnapGap = distanceMiles(fromLat, fromLng, from.lat, from.lng) * 1609.344;
+  const endSnapGap = distanceMiles(toLat, toLng, to.lat, to.lng) * 1609.344;
+  if (startSnapGap > 200 || endSnapGap > 300) {
+    throw new Error("Route endpoint is too far from the requested location.");
+  }
 
-  const foot = await fetchRouteFromUrl(routeUrl(OSM_DE_FOOT, from, to), "walking").catch((error) => {
-    console.warn("[route] walking provider unavailable:", error instanceof Error ? error.message : "request failed");
+  const foot = await fetchRouteFromUrl(routeUrl(OSM_DE_FOOT, from, to), "walking").catch(() => {
+    console.warn("[route] walking provider unavailable");
     return null;
   });
   if (foot) return extendRouteToExactEndpoints(foot, fromLat, fromLng, toLat, toLng);
 
   const demo = await fetchRouteFromUrl(routeUrl(OSRM_WALKING_FALLBACK, from, to), "walking", true);
-  if (demo) return extendRouteToExactEndpoints(demo, fromLat, fromLng, toLat, toLng);
+  if (demo) return extendRouteToExactEndpoints(demo, fromLat, fromLng, toLat, toLng, true);
 
   throw new Error("No walking route found.");
 }

@@ -179,6 +179,9 @@ export function RouteScreen() {
             origin={phase === "ready" ? origin : null}
             destination={destination}
             line={route?.coordinates ?? null}
+            startConnector={route?.startConnector ?? null}
+            endConnector={route?.endConnector ?? null}
+            approximate={route?.approximate ?? false}
           />
         )}
         {(phase === "starting" || phase === "locating" || loading) && (

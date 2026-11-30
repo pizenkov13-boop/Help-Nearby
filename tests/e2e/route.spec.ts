@@ -13,12 +13,15 @@ import {
 const withPhone = MOCK_NEARBY_ORGS[0];
 const withoutPhone = { ...MOCK_NEARBY_ORGS[1], id: "e2e-nophone-1", slug: "e2e-nophone", name: "E2E No Phone Pantry", phone: "" };
 
-const OK_ROUTE = (mode: string) => ({
+const OK_ROUTE = (mode: string, approximate = false) => ({
   coordinates: [
-    [NYC_GEO.latitude, NYC_GEO.longitude],
+    [NYC_GEO.latitude + 0.001, NYC_GEO.longitude + 0.001],
     [40.74, -73.99],
-    [40.758, -73.9855],
+    [40.757, -73.986],
   ],
+  startConnector: [[NYC_GEO.latitude, NYC_GEO.longitude], [NYC_GEO.latitude + 0.001, NYC_GEO.longitude + 0.001]],
+  endConnector: [[40.757, -73.986], [40.758, -73.9855]],
+  approximate,
   distanceKm: 5.4,
   durationMinutes: 68,
   mode,
@@ -103,6 +106,10 @@ test.describe("Organization cards and in-site route", () => {
     await expect(screen).toBeVisible();
     await expect(page.getByTestId("route-map")).toBeVisible();
     await expect(page.getByTestId("route-summary")).toContainText(/\d/);
+    await expect(page.getByTestId("route-legend")).toContainText("Walking route");
+    await expect(page.getByTestId("route-legend")).toContainText("Short straight segment");
+    await expect(page.locator(".rt-map path.leaflet-interactive:not([stroke-dasharray])")).toHaveCount(1);
+    await expect(page.locator(".rt-map path[stroke-dasharray]")).toHaveCount(2);
     expect(routeModes).toEqual(["walking"]);
     expect(nav.popups).toEqual([]);
     await screen.getByRole("button", { name: "Back" }).click();
@@ -135,7 +142,7 @@ test.describe("Organization cards and in-site route", () => {
       if (calls === 1) {
         return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "down" }) });
       }
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(OK_ROUTE("walking")) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(OK_ROUTE("walking", true)) });
     });
     const nav = await watchExternalNavigation(page);
     await openResults(page);
@@ -146,6 +153,7 @@ test.describe("Organization cards and in-site route", () => {
     await expect(page.locator(".rt-map path.leaflet-interactive")).toHaveCount(0);
     await failed.getByRole("button", { name: "Retry" }).click();
     await expect(page.getByTestId("route-summary")).toBeVisible();
+    await expect(page.getByTestId("route-approximate")).toContainText("Approximate route");
     expect(calls).toBe(2);
     expect(nav.popups).toEqual([]);
     expect(await nav.opens()).toEqual([]);

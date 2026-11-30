@@ -20,9 +20,10 @@ export async function POST(request: Request) {
 
   try {
     const snapped = await snapToNearestWalkingRoad(lng, lat);
+    if (!snapped) return NextResponse.json({ lat, lng });
     return NextResponse.json({ lat: snapped.lat, lng: snapped.lng });
-  } catch (error) {
-    console.error("[api/nearest]", error);
+  } catch {
+    console.error("[api/nearest] nearest lookup failed");
     return NextResponse.json({ lat, lng });
   }
 }

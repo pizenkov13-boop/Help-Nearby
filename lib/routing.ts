@@ -10,7 +10,13 @@ export interface RouteStep {
 }
 
 export interface RouteData {
+  /** Routed road/walk network geometry only. */
   coordinates: [number, number][];
+  /** Straight connector segments, kept distinct from the routed path. */
+  startConnector?: [[number, number], [number, number]] | null;
+  endConnector?: [[number, number], [number, number]] | null;
+  /** True when the final public OSRM demo fallback (car network) supplied this route. */
+  approximate?: boolean;
   distanceKm: number;
   durationMinutes: number;
   mode: RoutingMode;
