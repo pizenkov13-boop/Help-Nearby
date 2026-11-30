@@ -87,6 +87,8 @@ export type TranslationKey =
   | "chatNoResultsInRadius"
   | "chatSearchIncomplete"
   | "chatRankingExplanation"
+  | "chatFoodAccess"
+  | "chatServiceAccess"
   | "chatNoResultsExpandedEmpty"
   | "chatNearestInExpandedRadius"
   | "locating"
@@ -460,6 +462,8 @@ const en: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Too many requests. Please wait a few minutes and try again.",
   chatNoResultsInRadius: "No matching organizations were found within {radius}.",
   chatSearchIncomplete: "Some sources are temporarily unavailable.",
+  chatFoodAccess: "Food assistance depends on the distribution schedule and the site's rules. If the listing has a phone number, call to check whether food is being distributed today, whether you can walk in, and whether you need to bring anything.",
+  chatServiceAccess: "Opening hours tell you when the organization is open. Each service can have its own schedule and eligibility rules. If the listing has a phone number, call to check what’s available today and whether you need an appointment or documents.",
   chatRankingExplanation: "The first result is the closest one I found. I rank results by straight-line distance from your search location. Travel distance can differ.",
   chatNoResultsExpandedEmpty: "No organizations were found within {radius} km or even within {expandedRadius} km of {place}. Our data for this area may be incomplete. Try a nearby larger city or search on the site map.",
   chatNearestInExpandedRadius: "Nearest option within the expanded radius ({distance}):",
@@ -850,6 +854,8 @@ const ru: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Слишком много запросов. Подождите несколько минут и попробуйте снова.",
   chatNoResultsInRadius: "В радиусе {radius} подходящих организаций не найдено.",
   chatSearchIncomplete: "Часть источников временно недоступна.",
+  chatFoodAccess: "За едой обращайтесь в пункт продуктовой помощи. Выдача зависит от расписания раздачи и условий пункта. Если в карточке есть телефон, позвоните и уточните, выдают ли сегодня еду, можно ли прийти без записи и что взять с собой.",
+  chatServiceAccess: "Часы работы показывают, когда организация открыта. У каждой услуги может быть своё расписание и условия. Если в карточке есть телефон, позвоните и уточните, доступна ли нужная помощь сегодня, нужна ли запись и какие документы взять.",
   chatRankingExplanation: "Первый пункт в списке — ближайший из найденных. Я сортирую результаты по расстоянию по прямой от точки поиска. По дороге расстояние может быть другим.",
   chatNoResultsExpandedEmpty: "В радиусе {radius} км и даже в радиусе {expandedRadius} км от места «{place}» организации не найдены. Данные для этого района могут быть неполными. Попробуйте указать ближайший крупный город или поискать на карте сайта.",
   chatNearestInExpandedRadius: "Ближайший вариант в расширенном радиусе ({distance}):",
@@ -1250,6 +1256,8 @@ const es: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.",
   chatNoResultsInRadius: "No se encontraron organizaciones en un radio de {radius}.",
   chatSearchIncomplete: "Algunas fuentes no están disponibles temporalmente.",
+  chatFoodAccess: "La entrega de alimentos depende del horario de reparto y de las condiciones del centro. Si la ficha incluye un teléfono, llama para saber si reparten comida hoy, si puedes ir sin cita y qué debes llevar.",
+  chatServiceAccess: "El horario indica cuándo abre la organización. Cada servicio puede tener sus propios horarios y requisitos. Si la ficha incluye un teléfono, llama para confirmar qué ayuda ofrecen hoy y si necesitas cita o documentos.",
   chatRankingExplanation: "El primer resultado es el más cercano que encontré. Ordeno los resultados por distancia en línea recta desde el lugar de búsqueda. La distancia por carretera puede ser distinta.",
   chatNoResultsExpandedEmpty: "No se encontraron organizaciones ni en un radio de {radius} km ni de {expandedRadius} km alrededor de {place}. Es posible que nuestros datos de la zona estén incompletos. Prueba con una ciudad cercana más grande o busca en el mapa del sitio.",
   chatNearestInExpandedRadius: "Opcion mas cercana dentro del radio ampliado ({distance}):",
@@ -1650,6 +1658,8 @@ const fr: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Trop de requêtes. Veuillez patienter quelques minutes et réessayer.",
   chatNoResultsInRadius: "Aucune organisation correspondante dans un rayon de {radius}.",
   chatSearchIncomplete: "Certaines sources sont temporairement indisponibles.",
+  chatFoodAccess: "L’aide alimentaire dépend des horaires de distribution et des conditions du centre. Si un numéro figure sur la fiche, appelez pour savoir si une distribution a lieu aujourd’hui, si vous pouvez venir sans rendez-vous et quoi apporter.",
+  chatServiceAccess: "Les horaires indiquent quand l’organisme est ouvert. Chaque service peut avoir ses propres créneaux et conditions. Si un numéro figure sur la fiche, appelez pour vérifier l’aide disponible aujourd’hui et si un rendez-vous ou des documents sont nécessaires.",
   chatRankingExplanation: "Le premier résultat est le plus proche que j’ai trouvé. Je classe les résultats par distance à vol d’oiseau depuis le point de recherche. La distance réelle du trajet peut varier.",
   chatNoResultsExpandedEmpty: "Aucune organisation n’a été trouvée dans un rayon de {radius} km ni de {expandedRadius} km autour de {place}. Nos données pour cette zone peuvent être incomplètes. Essayez une grande ville proche ou la carte du site.",
   chatNearestInExpandedRadius: "Option la plus proche dans le rayon elargi ({distance}) :",
@@ -2051,6 +2061,8 @@ const de: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Zu viele Anfragen. Bitte warten Sie einige Minuten und versuchen Sie es erneut.",
   chatNoResultsInRadius: "Im Umkreis von {radius} wurden keine passenden Organisationen gefunden.",
   chatSearchIncomplete: "Einige Quellen sind vorübergehend nicht verfügbar.",
+  chatFoodAccess: "Die Ausgabe von Lebensmitteln richtet sich nach den Ausgabezeiten und den Bedingungen der Anlaufstelle. Wenn eine Telefonnummer angegeben ist, fragen Sie nach, ob heute Lebensmittel ausgegeben werden, ob Sie ohne Termin kommen können und was Sie mitbringen sollten.",
+  chatServiceAccess: "Die Öffnungszeiten zeigen, wann die Einrichtung geöffnet ist. Für einzelne Angebote können andere Zeiten und Bedingungen gelten. Wenn eine Telefonnummer angegeben ist, fragen Sie, welche Hilfe heute verfügbar ist und ob Sie einen Termin oder Unterlagen brauchen.",
   chatRankingExplanation: "Der erste Treffer ist der nächstgelegene, den ich gefunden habe. Ich sortiere nach Luftlinie vom Suchort. Die Wegstrecke kann davon abweichen.",
   chatNoResultsExpandedEmpty: "Im Umkreis von {radius} km und auch im erweiterten Umkreis von {expandedRadius} km um {place} wurden keine Organisationen gefunden. Unsere Daten für dieses Gebiet sind möglicherweise unvollständig. Versuchen Sie eine nahegelegene größere Stadt oder die Kartensuche auf der Website.",
   chatNearestInExpandedRadius: "Nachste Option im erweiterten Umkreis ({distance}):",
@@ -2453,6 +2465,8 @@ const zh: Record<TranslationKey, string> = {
   chatErrorRateLimit: "请求过多，请等待几分钟后再试。",
   chatNoResultsInRadius: "在 {radius} 范围内未找到符合条件的组织。",
   chatSearchIncomplete: "部分数据来源暂时不可用。",
+  chatFoodAccess: "能否领取食物取决于发放时间和该援助点的规定。如果卡片上有电话，请先致电确认今天是否发放、是否需要预约，以及要带什么。",
+  chatServiceAccess: "开放时间说明机构何时营业，各项服务可能有自己的时间和条件。如果卡片上有电话，请先致电确认今天是否能获得所需帮助，以及是否需要预约或携带证件。",
   chatRankingExplanation: "第一条是我找到的最近地点。结果按距离搜索地点的直线距离排序，实际出行距离可能不同。",
   chatNoResultsExpandedEmpty: "在{place}周边{radius}公里范围内，甚至扩大到{expandedRadius}公里，均未找到组织。该地区的数据可能不完整。请尝试附近更大的城市，或使用网站地图搜索。",
   chatNearestInExpandedRadius: "扩大范围内最近的机构（{distance}）：",
@@ -2838,6 +2852,8 @@ const ar: Record<TranslationKey, string> = {
   chatErrorRateLimit: "طلبات كثيرة جداً. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
   chatNoResultsInRadius: "لم أجد مؤسسات مطابقة ضمن نطاق {radius}.",
   chatSearchIncomplete: "بعض المصادر غير متاحة مؤقتًا.",
+  chatFoodAccess: "يتوقف الحصول على الطعام على مواعيد التوزيع وشروط المركز. إذا وجدت رقم هاتف في البطاقة، فاتصل لتتأكد من وجود توزيع اليوم، وإمكانية الحضور دون موعد، وما ينبغي إحضاره.",
+  chatServiceAccess: "توضح ساعات العمل متى تكون المنظمة مفتوحة. قد يكون لكل خدمة مواعيد وشروط خاصة بها. إذا وجدت رقم هاتف في البطاقة، فاتصل لتتأكد من توفر المساعدة اليوم، وما إذا كنت بحاجة إلى موعد أو وثائق.",
   chatRankingExplanation: "النتيجة الأولى هي الأقرب من بين ما وجدته. أرتب النتائج حسب المسافة بخط مستقيم من نقطة البحث، وقد تختلف مسافة الطريق.",
   chatNoResultsExpandedEmpty: "لم نعثر على أي منظمة ضمن {radius} كم ولا ضمن {expandedRadius} كم حول {place}. قد تكون بياناتنا لهذه المنطقة غير مكتملة. جرّب مدينة أكبر قريبة أو البحث عبر خريطة الموقع.",
   chatNearestInExpandedRadius: "أقرب خيار ضمن النطاق الموسّع ({distance}):",

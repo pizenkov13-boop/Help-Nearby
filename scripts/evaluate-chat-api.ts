@@ -49,6 +49,7 @@ globalThis.fetch = async (input, init) => {
     const content = JSON.stringify({
       ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
       action: activeCase?.id === "model-guide" ? "guide" : activeCase?.id === "model-ranking" ? "ranking" : null,
+      ...(activeCase?.id.startsWith("model-access-") ? { action: "access" } : {}),
       place_evidence: activeCase?.placeEvidence ?? null,
       open_now: activeCase?.intent.openNow ?? false,
     });
@@ -260,14 +261,17 @@ for (const [index, scenario] of [
   { id: "city-switch-stale-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?"], expected: "Novokuznetsk Clinic Fixture", fixture: "novokuznetsk", geocode: "новокузнецке" },
   { id: "ranking-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?", "это и есть близжайший"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-ranking", messages: ["Найди организации в Берлине", "Более близкого варианта в итоге не было?"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
+  { id: "model-access-food", messages: ["Где получить еду?", "то есть щас я приду и меня могут накормить если открыто ну ведь это помощь значит должны помочь"], expected: translations.ru.chatFoodAccess, category: "food" as const },
+  { id: "model-access-food-followup", messages: ["Нашли продуктовую помощь в городе", "Получается, у всех есть право на порцию?"], expected: translations.ru.chatFoodAccess, category: "food" as const },
+  { id: "model-access-general", messages: ["Is the listing enough to know they’ll see me?"], expected: translations.en.chatServiceAccess, language: "en" as const },
 ].entries()) {
-  aiUnavailable = !["model-guide", "model-ranking", "city-switch-stale-ai"].includes(scenario.id);
+  aiUnavailable = !scenario.id.startsWith("model-") && scenario.id !== "city-switch-stale-ai";
   lastGeocodeQueries = [];
   activeCase = {
     id: scenario.id,
     query: scenario.messages.at(-1)!,
-    language: "ru",
-    intent: { category: null, place: scenario.id === "city-switch-stale-ai" ? "Хельсинки" : null, openNow: false },
+    language: scenario.language ?? "ru",
+    intent: { category: scenario.category ?? null, place: scenario.id === "city-switch-stale-ai" ? "Хельсинки" : null, openNow: false },
     kind: "results",
     contains: scenario.expected,
     fixture: scenario.fixture,
@@ -278,6 +282,7 @@ for (const [index, scenario] of [
     body: JSON.stringify({
       messages: scenario.messages.map((content) => ({ role: "user", content })),
       hasSearchResults: scenario.hasSearchResults,
+      language: scenario.language ?? "ru",
     }),
   }));
   const { message } = await reply.json() as { message?: string };
@@ -285,7 +290,7 @@ for (const [index, scenario] of [
     id: scenario.id,
     status: reply.ok && message?.includes(scenario.expected) &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
-      (!scenario.hasSearchResults || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",
+      (!(scenario.hasSearchResults || scenario.id.startsWith("model-access-")) || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",
     details: message?.slice(0, 120) ?? `status=${reply.status}`,
   });
 }

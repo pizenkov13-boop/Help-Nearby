@@ -156,6 +156,10 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   } catch {
     // Search and site guidance can fall back to local interpretation.
   }
+  if (!sensitive && extracted?.action === "access") {
+    const copy = translations[language];
+    return response({ message: extracted.category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess });
+  }
   const hasSearchResults = payload.hasSearchResults === true;
   const asksAboutRanking = /^(?:(?:so\s+)?is\s+(?:that|this|it)\b.*\b(?:closest|nearest)\b|(?:а\s+)?это\s+.*бли[зс]?жай)/iu.test(query);
   if (!sensitive && (extracted?.action === "ranking" || asksAboutRanking)) {
