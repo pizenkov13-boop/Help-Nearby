@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { detectChatCategory, detectOpenNow, isHelpTopic, renderSafeChatReply } from "../lib/chatReply";
+import { detectChatCategory, detectChatLanguage, detectOpenNow, isHelpTopic, renderSafeChatReply } from "../lib/chatReply";
 import type { SafeReplyOrganization } from "../lib/chatReply";
 import type { Category, LanguageCode } from "../lib/types";
 
@@ -46,7 +46,7 @@ function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: st
     query: item.query,
     intent: item.intent,
     organizations,
-    language: item.language,
+    language: detectChatLanguage(item.query, item.language),
     searchFailed: item.kind === "search-error",
     outcome: {
       status: item.kind === "place-unresolved" ? "unresolved" : item.kind === "expanded" ? "expanded" : item.kind === "expanded-empty" ? "expanded-empty" : "resolved",

@@ -5,6 +5,7 @@ import {
   classifySensitiveIntent,
   chatProviderUnavailableMessage,
   detectChatCategory,
+  detectChatLanguage,
   detectOpenNow,
   isHelpTopic,
   renderSafeChatReply,
@@ -25,13 +26,6 @@ interface ChatMessage {
 
 function validLanguage(value: unknown): value is LanguageCode {
   return LANGUAGES.some((language) => language.code === value);
-}
-
-function detectLanguage(text: string): LanguageCode {
-  if (/[\u0400-\u04FF]/.test(text)) return "ru";
-  if (/[\u4E00-\u9FFF]/.test(text)) return "zh";
-  if (/[\u0600-\u06FF]/.test(text)) return "ar";
-  return "en";
 }
 
 function response(body: Record<string, unknown>, status = 200): Response {
@@ -103,7 +97,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     return response({ error: "Messages are required." }, 400);
   }
 
-  const language = validLanguage(payload.language) ? payload.language : detectLanguage(query);
+  const language = detectChatLanguage(query, validLanguage(payload.language) ? payload.language : "en");
   if (userMessages.some((message) => message.length > MAX_INPUT_CHARS)) {
     return errorResponse(language, 400, translations[language].chatErrorTooLong);
   }

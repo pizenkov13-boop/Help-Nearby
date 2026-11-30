@@ -176,6 +176,20 @@ export function detectOpenNow(text: string): boolean {
   return openNowWords.test(text);
 }
 
+/** Prefer the language of the latest user message; use the interface language for ambiguous text. */
+export function detectChatLanguage(text: string, fallback: LanguageCode): LanguageCode {
+  if (/[\u0400-\u04FF]/.test(text)) return "ru";
+  if (/[\u4E00-\u9FFF]/.test(text)) return "zh";
+  if (/[\u0600-\u06FF]/.test(text)) return "ar";
+
+  const normalized = text.toLocaleLowerCase();
+  if (/[ñ¿¡áéíóúü]/i.test(text) || /\b(donde|quiero|necesito|comida|dormir|ayuda|refugio|abrigo)\b/i.test(normalized)) return "es";
+  if (/[àâçéèêëîïôûùüÿœ]/i.test(text) || /\b(ou|je|cherche|veux|besoin|nourriture|dormir|aide|abri)\b/i.test(normalized)) return "fr";
+  if (/[äöüß]/i.test(text) || /\b(wo|ich|suche|brauche|essen|schlafen|hilfe|unterkunft)\b/i.test(normalized)) return "de";
+  if (/\b(where|what|need|want|food|eat|sleep|shelter|help|find|nearby|hello)\b/i.test(normalized)) return "en";
+  return fallback;
+}
+
 export function chatProviderUnavailableMessage(language: LanguageCode): string {
   return copy[language].providerError;
 }

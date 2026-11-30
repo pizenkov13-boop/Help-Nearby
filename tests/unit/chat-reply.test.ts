@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderSafeChatReply, classifySensitiveIntent, detectOpenNow, detectChatCategory } from "../../lib/chatReply";
+import { renderSafeChatReply, classifySensitiveIntent, detectOpenNow, detectChatCategory, detectChatLanguage } from "../../lib/chatReply";
 import type { SafeReplyOrganization } from "../../lib/chatReply";
 import { parseChatIntent } from "../../lib/chatIntentParsing";
 
@@ -70,6 +70,14 @@ test("common Russian eating and overnight-stay requests map to food and shelter"
   assert.equal(detectChatCategory("Где переночевать в Омске"), "shelter");
   assert.equal(detectChatCategory("хочу кушать в Якутске"), "food");
   assert.equal(detectChatCategory("Where can I sleep in Omsk?"), "shelter");
+});
+
+test("reply language follows the latest user message instead of the interface language", () => {
+  assert.equal(detectChatLanguage("Where can I sleep in Omsk?", "ru"), "en");
+  assert.equal(detectChatLanguage("Где переночевать в Омске", "en"), "ru");
+  assert.equal(detectChatLanguage("¿Dónde puedo dormir?", "en"), "es");
+  assert.equal(detectChatLanguage("Je cherche un abri", "en"), "fr");
+  assert.equal(detectChatLanguage("Ich brauche Hilfe", "en"), "de");
 });
 
 test("intent parser rejects a place invented by the model and accepts a grounded city", () => {

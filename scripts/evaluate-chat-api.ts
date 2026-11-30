@@ -162,12 +162,13 @@ for (let index = 0; index < cases.length; index += 1) {
     JSON.stringify(lastAiUserMessages) === JSON.stringify(expectedAiUserMessages);
   const geocodeFallbackOkay = item.id !== "food-en-south-butovo-geocode-city-fallback" ||
     (lastGeocodeQueries.includes("South Butovo, Moscow") && lastGeocodeQueries.includes("Moscow"));
+  const responseLanguageOkay = item.id !== "english-input-russian-ui" || message.includes("phone:");
   const statusOkay = response.status === 200;
-  const okay = kindOkay && excludesOkay && fakeDataOkay && aiContextOkay && geocodeFallbackOkay && statusOkay;
+  const okay = kindOkay && excludesOkay && fakeDataOkay && aiContextOkay && geocodeFallbackOkay && responseLanguageOkay && statusOkay;
   rows.push({
     id: item.id,
     status: okay ? "PASS" : "FAIL",
-    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " aiContext=" + aiContextOkay + " geocodeFallback=" + geocodeFallbackOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
+    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " aiContext=" + aiContextOkay + " geocodeFallback=" + geocodeFallbackOkay + " responseLanguage=" + responseLanguageOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
   });
 }
 process.env.FORMS_DISABLED_COUNTRIES = "XX";
