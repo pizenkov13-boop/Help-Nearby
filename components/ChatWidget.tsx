@@ -148,7 +148,7 @@ export function ChatWidget() {
           language,
           hasSearchResults: hasSearchResults.current,
         }),
-        signal: AbortSignal.timeout(37000),
+        signal: AbortSignal.timeout(55000),
       });
 
       const responseText = await res.text();

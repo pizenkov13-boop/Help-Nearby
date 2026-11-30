@@ -4,6 +4,10 @@ import { aiComplete, isAiConfigured } from "@/lib/aiProvider.server";
 import { parseChatIntent, type ParsedChatIntent } from "@/lib/chatIntentParsing";
 import type { LanguageCode } from "@/lib/types";
 
+// AITunnel can answer after the old 5.5 s cutoff. Keep both calls within the chat route's budget.
+const INTENT_TIMEOUT_MS = 12_000;
+const GUIDANCE_TIMEOUT_MS = 9_000;
+
 export interface ChatSearchIntent extends ParsedChatIntent {
   placeFromLatestMessage: boolean;
 }
@@ -16,7 +20,7 @@ const answerInstructions = [
 
 /** The model interprets the latest request using up to three user messages. */
 export async function resolveSearchIntent(userMessages: string[], language: LanguageCode): Promise<ChatSearchIntent | null> {
-  if (!isAiConfigured()) throw new Error("chat_provider_unavailable");
+  if (!isAiConfigured()) return null;
   const boundedMessages = userMessages.filter((message) => message.trim()).slice(-3);
   if (boundedMessages.length === 0) return null;
   const systemPrompt = [
@@ -40,12 +44,15 @@ export async function resolveSearchIntent(userMessages: string[], language: Lang
       { role: "system", content: systemPrompt },
       ...boundedMessages.map((content) => ({ role: "user" as const, content })),
     ],
-    { temperature: 0, maxTokens: 450, timeoutMs: 5500 },
+    { temperature: 0, maxTokens: 450, timeoutMs: INTENT_TIMEOUT_MS },
   );
   if (!content) return null;
   const latest = boundedMessages.at(-1)!;
   const parsed = parseChatIntent(content, boundedMessages.join("\n"));
-  if (!parsed) return null;
+  if (!parsed) {
+    console.warn("[chat] AI intent returned invalid JSON");
+    return null;
+  }
   const latestIntent = parseChatIntent(content, latest);
   return {
     ...parsed,
@@ -64,6 +71,9 @@ export async function answerHelpQuestion(query: string, language: LanguageCode):
       `Answer in the user's language (${language}). ${answerInstructions}`,
     ].join(" ") },
     { role: "user", content: query },
-  ], { temperature: 0, maxTokens: 350, timeoutMs: 3500 });
-  return content ? parseChatIntent(content, query) : null;
+  ], { temperature: 0, maxTokens: 350, timeoutMs: GUIDANCE_TIMEOUT_MS });
+  if (!content) return null;
+  const parsed = parseChatIntent(content, query);
+  if (!parsed) console.warn("[chat] AI guidance returned invalid JSON");
+  return parsed;
 }

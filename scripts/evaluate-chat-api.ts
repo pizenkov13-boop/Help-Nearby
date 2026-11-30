@@ -50,6 +50,16 @@ globalThis.fetch = async (input, init) => {
     }
     const misreadAfterSearch = activeCase?.id === "model-access-after-houston" && lastAiUserMessages.length > 1;
     const secondOpinion = lastAiSystemPrompt.startsWith("Answer questions about how to receive help");
+    if (activeCase?.id === "model-access-slow-provider") {
+      if (!secondOpinion) throw new DOMException("Timed out", "TimeoutError");
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, 3700);
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(init.signal?.reason);
+        }, { once: true });
+      });
+    }
     if (activeCase?.id === "model-access-after-invalid-output" && !secondOpinion) {
       return new Response(JSON.stringify({ choices: [{ message: { content: "Output interrupted" } }] }));
     }
@@ -277,6 +287,9 @@ for (const [index, scenario] of [
   { id: "model-access-after-invalid-output", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, retries: true },
   { id: "model-access-food-followup", messages: ["Нашли продуктовую помощь в городе", "Получается, у всех есть право на порцию?"], expected: translations.ru.chatFoodAccess, category: "food" as const },
   { id: "model-access-general", messages: ["Is the listing enough to know they’ll see me?"], expected: translations.en.chatServiceAccess, language: "en" as const },
+  { id: "model-access-slow-provider", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const, retries: true },
+  { id: "guidance-provider-unavailable", messages: ["помощь в марселе", "Если пункт выдачи открыт, меня примут без записи?"], expected: translations.ru.chatAiUnavailable, status: 503 },
+  { id: "city-search-provider-unavailable", messages: ["помощь в марселе"], expected: "40.0 км", geocode: "марселе" },
   { id: "model-access-unsafe-output", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const },
 ].entries()) {
   aiUnavailable = !scenario.id.startsWith("model-") && scenario.id !== "city-switch-stale-ai";
@@ -300,10 +313,11 @@ for (const [index, scenario] of [
       language: scenario.language ?? "ru",
     }),
   }));
-  const { message } = await reply.json() as { message?: string };
+  const body = await reply.json() as { message?: string; error?: string };
+  const message = body.message ?? body.error;
   rows.push({
     id: scenario.id,
-    status: reply.ok && message?.includes(scenario.expected) &&
+    status: reply.status === (scenario.status ?? 200) && message?.includes(scenario.expected) &&
       !message.includes("+70000000000") &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
       (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&

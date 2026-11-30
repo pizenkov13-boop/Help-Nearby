@@ -154,13 +154,16 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   const followUp = isFollowUp(query);
   const namedPlace = fallbackPlace([query]);
   let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
+  let aiAvailable = false;
   try {
     extracted = await resolveSearchIntent(userMessages, language);
+    aiAvailable = extracted !== null;
     // Give ambiguous messages a second interpretation before asking for search details.
     if (!sensitive && (!extracted?.action || extracted.action === "search") &&
       !extracted?.placeFromLatestMessage && !namedPlace && !nearby && !followUp &&
       (isHelpTopic(query) || userMessages.length > 1)) {
       const standalone = await answerHelpQuestion(query, language);
+      aiAvailable ||= standalone !== null;
       if (standalone?.action === "access" || standalone?.action === "guide") {
         extracted = { ...standalone, placeFromLatestMessage: false };
       }
@@ -219,8 +222,8 @@ export async function handleChatRequest(request: Request): Promise<Response> {
 
   const activeMap = map && (intent.place || searchRequested || intent.category) ? map : null;
   if (!intent.place && !activeMap) {
-    if (!sensitive && !extracted && !intent.category && !nearby && !followUp && isHelpTopic(query)) {
-      return errorResponse(language, 503);
+    if (!sensitive && !aiAvailable && !intent.category && !nearby && !followUp) {
+      return errorResponse(language, 503, translations[language].chatAiUnavailable);
     }
     return response({
       message: renderSafeChatReply({ query, intent, organizations: [], language, searchRequested: nearby || followUp }),
@@ -263,6 +266,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
       }),
     });
   } catch {
+    console.error("[chat] nearby search failed unexpectedly");
     return errorResponse(language, 503, chatProviderUnavailableMessage(language));
   }
 }

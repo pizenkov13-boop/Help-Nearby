@@ -86,6 +86,7 @@ export type TranslationKey =
   | "chatErrorRateLimit"
   | "chatNoResultsInRadius"
   | "chatSearchIncomplete"
+  | "chatAiUnavailable"
   | "chatRankingExplanation"
   | "chatFoodAccess"
   | "chatServiceAccess"
@@ -462,6 +463,7 @@ const en: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Too many requests. Please wait a few minutes and try again.",
   chatNoResultsInRadius: "No matching organizations were found within {radius}.",
   chatSearchIncomplete: "Some sources are temporarily unavailable.",
+  chatAiUnavailable: "The AI service is temporarily unavailable. You can still search for help by city or on the map.",
   chatFoodAccess: "Food assistance depends on the distribution schedule and the site's rules. If the listing has a phone number, call to check whether food is being distributed today, whether you can walk in, and whether you need to bring anything.",
   chatServiceAccess: "Opening hours tell you when the organization is open. Each service can have its own schedule and eligibility rules. If the listing has a phone number, call to check what’s available today and whether you need an appointment or documents.",
   chatRankingExplanation: "The first result is the closest one I found. I rank results by straight-line distance from your search location. Travel distance can differ.",
@@ -854,6 +856,7 @@ const ru: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Слишком много запросов. Подождите несколько минут и попробуйте снова.",
   chatNoResultsInRadius: "В радиусе {radius} подходящих организаций не найдено.",
   chatSearchIncomplete: "Часть источников временно недоступна.",
+  chatAiUnavailable: "ИИ-сервис временно недоступен. Найти пункты помощи по городу по-прежнему можно в чате или на карте.",
   chatFoodAccess: "За едой обращайтесь в пункт продуктовой помощи. Выдача зависит от расписания раздачи и условий пункта. Если в карточке есть телефон, позвоните и уточните, выдают ли сегодня еду, можно ли прийти без записи и что взять с собой.",
   chatServiceAccess: "Часы работы показывают, когда организация открыта. У каждой услуги может быть своё расписание и условия. Если в карточке есть телефон, позвоните и уточните, доступна ли нужная помощь сегодня, нужна ли запись и какие документы взять.",
   chatRankingExplanation: "Первый пункт в списке — ближайший из найденных. Я сортирую результаты по расстоянию по прямой от точки поиска. По дороге расстояние может быть другим.",
@@ -1256,6 +1259,7 @@ const es: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.",
   chatNoResultsInRadius: "No se encontraron organizaciones en un radio de {radius}.",
   chatSearchIncomplete: "Algunas fuentes no están disponibles temporalmente.",
+  chatAiUnavailable: "El servicio de IA no está disponible temporalmente. Puedes seguir buscando ayuda por ciudad o en el mapa.",
   chatFoodAccess: "La entrega de alimentos depende del horario de reparto y de las condiciones del centro. Si la ficha incluye un teléfono, llama para saber si reparten comida hoy, si puedes ir sin cita y qué debes llevar.",
   chatServiceAccess: "El horario indica cuándo abre la organización. Cada servicio puede tener sus propios horarios y requisitos. Si la ficha incluye un teléfono, llama para confirmar qué ayuda ofrecen hoy y si necesitas cita o documentos.",
   chatRankingExplanation: "El primer resultado es el más cercano que encontré. Ordeno los resultados por distancia en línea recta desde el lugar de búsqueda. La distancia por carretera puede ser distinta.",
@@ -1658,6 +1662,7 @@ const fr: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Trop de requêtes. Veuillez patienter quelques minutes et réessayer.",
   chatNoResultsInRadius: "Aucune organisation correspondante dans un rayon de {radius}.",
   chatSearchIncomplete: "Certaines sources sont temporairement indisponibles.",
+  chatAiUnavailable: "Le service d’IA est temporairement indisponible. Vous pouvez toujours rechercher de l’aide par ville ou sur la carte.",
   chatFoodAccess: "L’aide alimentaire dépend des horaires de distribution et des conditions du centre. Si un numéro figure sur la fiche, appelez pour savoir si une distribution a lieu aujourd’hui, si vous pouvez venir sans rendez-vous et quoi apporter.",
   chatServiceAccess: "Les horaires indiquent quand l’organisme est ouvert. Chaque service peut avoir ses propres créneaux et conditions. Si un numéro figure sur la fiche, appelez pour vérifier l’aide disponible aujourd’hui et si un rendez-vous ou des documents sont nécessaires.",
   chatRankingExplanation: "Le premier résultat est le plus proche que j’ai trouvé. Je classe les résultats par distance à vol d’oiseau depuis le point de recherche. La distance réelle du trajet peut varier.",
@@ -2061,6 +2066,7 @@ const de: Record<TranslationKey, string> = {
   chatErrorRateLimit: "Zu viele Anfragen. Bitte warten Sie einige Minuten und versuchen Sie es erneut.",
   chatNoResultsInRadius: "Im Umkreis von {radius} wurden keine passenden Organisationen gefunden.",
   chatSearchIncomplete: "Einige Quellen sind vorübergehend nicht verfügbar.",
+  chatAiUnavailable: "Der KI-Dienst ist vorübergehend nicht verfügbar. Sie können weiterhin nach Stadt oder auf der Karte nach Hilfe suchen.",
   chatFoodAccess: "Die Ausgabe von Lebensmitteln richtet sich nach den Ausgabezeiten und den Bedingungen der Anlaufstelle. Wenn eine Telefonnummer angegeben ist, fragen Sie nach, ob heute Lebensmittel ausgegeben werden, ob Sie ohne Termin kommen können und was Sie mitbringen sollten.",
   chatServiceAccess: "Die Öffnungszeiten zeigen, wann die Einrichtung geöffnet ist. Für einzelne Angebote können andere Zeiten und Bedingungen gelten. Wenn eine Telefonnummer angegeben ist, fragen Sie, welche Hilfe heute verfügbar ist und ob Sie einen Termin oder Unterlagen brauchen.",
   chatRankingExplanation: "Der erste Treffer ist der nächstgelegene, den ich gefunden habe. Ich sortiere nach Luftlinie vom Suchort. Die Wegstrecke kann davon abweichen.",
@@ -2465,6 +2471,7 @@ const zh: Record<TranslationKey, string> = {
   chatErrorRateLimit: "请求过多，请等待几分钟后再试。",
   chatNoResultsInRadius: "在 {radius} 范围内未找到符合条件的组织。",
   chatSearchIncomplete: "部分数据来源暂时不可用。",
+  chatAiUnavailable: "AI 服务暂时不可用。您仍可按城市或在地图上查找援助。",
   chatFoodAccess: "能否领取食物取决于发放时间和该援助点的规定。如果卡片上有电话，请先致电确认今天是否发放、是否需要预约，以及要带什么。",
   chatServiceAccess: "开放时间说明机构何时营业，各项服务可能有自己的时间和条件。如果卡片上有电话，请先致电确认今天是否能获得所需帮助，以及是否需要预约或携带证件。",
   chatRankingExplanation: "第一条是我找到的最近地点。结果按距离搜索地点的直线距离排序，实际出行距离可能不同。",
@@ -2852,6 +2859,7 @@ const ar: Record<TranslationKey, string> = {
   chatErrorRateLimit: "طلبات كثيرة جداً. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
   chatNoResultsInRadius: "لم أجد مؤسسات مطابقة ضمن نطاق {radius}.",
   chatSearchIncomplete: "بعض المصادر غير متاحة مؤقتًا.",
+  chatAiUnavailable: "خدمة الذكاء الاصطناعي غير متاحة مؤقتًا. لا يزال بإمكانك البحث عن المساعدة حسب المدينة أو على الخريطة.",
   chatFoodAccess: "يتوقف الحصول على الطعام على مواعيد التوزيع وشروط المركز. إذا وجدت رقم هاتف في البطاقة، فاتصل لتتأكد من وجود توزيع اليوم، وإمكانية الحضور دون موعد، وما ينبغي إحضاره.",
   chatServiceAccess: "توضح ساعات العمل متى تكون المنظمة مفتوحة. قد يكون لكل خدمة مواعيد وشروط خاصة بها. إذا وجدت رقم هاتف في البطاقة، فاتصل لتتأكد من توفر المساعدة اليوم، وما إذا كنت بحاجة إلى موعد أو وثائق.",
   chatRankingExplanation: "النتيجة الأولى هي الأقرب من بين ما وجدته. أرتب النتائج حسب المسافة بخط مستقيم من نقطة البحث، وقد تختلف مسافة الطريق.",
