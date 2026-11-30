@@ -79,6 +79,7 @@ export async function runSmartRadiusSearch(
     liteMode: boolean;
     startTierIndex?: number;
     autoExpand?: boolean;
+    needsMoreVariety?: (organizations: Organization[]) => boolean;
   },
 ): Promise<SmartRadiusSearchResult> {
   const tiers = getRadiusTiers(options.liteMode);
@@ -96,7 +97,7 @@ export async function runSmartRadiusSearch(
     const isLastTier = i === tiers.length - 1;
     const needsMore = lastOrgs.length < MIN_RESULTS_FOR_RADIUS;
 
-    if (autoExpand && needsMore && !isLastTier) {
+    if (autoExpand && !isLastTier && (needsMore || options.needsMoreVariety?.(lastOrgs))) {
       continue;
     }
 

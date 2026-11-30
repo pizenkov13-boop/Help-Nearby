@@ -93,9 +93,14 @@ globalThis.fetch = async (input, init) => {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     }
     if (activeCase?.id === "place-not-resolved") return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    if (activeCase?.id === "reject-unrelated-geocoder-result" || activeCase?.id === "london-typo-without-ai") {
+      return Response.json([{ lat: "41.1", lon: "14.2", name: "Capua", address: { country: "Italy", country_code: "it" } }]);
+    }
     return new Response(JSON.stringify([{
       lat: activeCase?.id === "full-source-outage" ? "49.8566" : "48.8566",
       lon: "2.3522",
+      name: geocodeQuery.split(",")[0]?.trim(),
+      display_name: geocodeQuery,
       type: "city",
       address: { city: "Fixture City" },
     }]), { status: 200, headers: { "content-type": "application/json" } });
@@ -111,6 +116,12 @@ globalThis.fetch = async (input, init) => {
   }
   if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
     if (activeCase?.id === "full-source-outage") return new Response("unavailable", { status: 503 });
+    if (activeCase?.fixture === "london" && new URL(url).searchParams.get("country") === "eq.United Kingdom") {
+      return Response.json([{
+        id: 9301, slug: "fixture-hospital", name: "St Thomas' Hospital", category: ["medical"],
+        city: "London", country: "United Kingdom", lat: 51.51, lng: -0.13,
+      }]);
+    }
     const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
     if (activeCase?.id === "generic-help-helsinki-does-not-become-medical-only" && url.includes("verified=eq.true")) {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
@@ -291,6 +302,9 @@ for (const [index, scenario] of [
   { id: "ranking-without-ai", messages: ["Какая помощь есть рядом в Хельсинки?", "а в новокузнецке?", "это и есть близжайший"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-ranking", messages: ["Найди организации в Берлине", "Более близкого варианта в итоге не было?"], expected: translations.ru.chatRankingExplanation, hasSearchResults: true },
   { id: "model-access-food", messages: [visitQuestion], expected: translations.ru.chatFoodAccess, category: "food" as const },
+  { id: "model-access-after-medical-only-results", messages: [visitQuestion], expected: translations.ru.chatNoFoodInPreviousResults, category: "food" as const, resultCategories: ["medical"] },
+  { id: "london-typo-without-ai", messages: ["помощь в ландоне"], expected: "Вот помощь рядом с «Лондон»", fixture: "london" },
+  { id: "reject-unrelated-geocoder-result", messages: ["помощь в незнакомске"], expected: translations.ru.placeNotFound, geocode: "незнакомске" },
   { id: "model-access-saved-topic", messages: ["думаешь?", "ну крч я пошел?", "ну думаешь лучше идти чем сидеть тут у биг бэна?"], expected: "Имеет смысл идти, когда знаешь, что там сейчас выдают еду. Если карточка указывает телефон, уточни расписание раздачи перед выходом.", useSavedTopic: true },
   { id: "city-search-clears-topic", messages: ["помощь в марселе"], expected: "40.0 км", geocode: "марселе", useSavedTopic: true },
   { id: "model-access-after-houston", messages: [visitQuestion, "пункты помощи в Houston", visitQuestion], expected: "Открытый пункт может выдавать еду в отдельные часы. Уточните перед визитом, есть ли сегодня раздача и можно ли прийти без записи.", category: "food" as const, hasSearchResults: true, retries: true },
@@ -322,6 +336,7 @@ for (const [index, scenario] of [
       messages: scenario.messages.map((content) => ({ role: "user", content })),
       hasSearchResults: scenario.hasSearchResults,
       topic: scenario.useSavedTopic ? savedTopic : undefined,
+      resultCategories: scenario.resultCategories,
       language: scenario.language ?? "ru",
     }),
   }));
@@ -333,6 +348,7 @@ for (const [index, scenario] of [
     status: reply.status === (scenario.status ?? 200) && message?.includes(scenario.expected) &&
       !message.includes("+70000000000") &&
       (!scenario.geocode || lastGeocodeQueries.includes(scenario.geocode)) &&
+      (scenario.id !== "london-typo-without-ai" || (lastGeocodeQueries.length === 0 && message.includes(translations.ru.chatOnlyMedicalResults))) &&
       (scenario.id !== "model-access-saved-topic" || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages) && JSON.stringify(body.topic) === JSON.stringify(savedTopic))) &&
       (scenario.id !== "city-search-clears-topic" || body.topic === null) &&
       (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&

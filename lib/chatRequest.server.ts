@@ -128,7 +128,9 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   }
 
   if (!body || typeof body !== "object") return response({ error: "Invalid request body." }, 400);
-  const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown; hasSearchResults?: unknown; topic?: Partial<ChatTopic> };
+  const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown; hasSearchResults?: unknown; topic?: Partial<ChatTopic>; resultCategories?: unknown };
+  const categories = Array.isArray(payload.resultCategories) ? payload.resultCategories : [];
+  const resultCategories = CATEGORIES.filter((category) => categories.includes(category));
   const saved = payload.topic;
   const topic: ChatTopic | null = saved?.action === "access" || saved?.action === "guide" ? {
     action: saved.action,
@@ -162,14 +164,14 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
   let aiAvailable = false;
   try {
-    extracted = await resolveSearchIntent(userMessages, language, topic);
+    extracted = await resolveSearchIntent(userMessages, language, topic, resultCategories);
     aiAvailable = extracted !== null;
     // Give ambiguous messages a second interpretation before asking for search details.
     if (!sensitive && (!extracted?.action || extracted.action === "search") &&
       !extracted?.placeFromLatestMessage && !namedPlace && !nearby && !followUp &&
       (isHelpTopic(query) || userMessages.length > 1)) {
       // A self-contained question can be checked on its own. An indirect reply needs its topic.
-      const guidance = await answerHelpQuestion(!topic && isHelpTopic(query) ? [query] : userMessages, language, topic);
+      const guidance = await answerHelpQuestion(!topic && isHelpTopic(query) ? [query] : userMessages, language, topic, resultCategories);
       aiAvailable ||= guidance !== null;
       if (guidance?.action === "access" || guidance?.action === "guide") {
         extracted = { ...guidance, placeFromLatestMessage: false };
@@ -182,7 +184,9 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     const copy = translations[language];
     const category = extracted.category ?? (topic?.action === "access" ? topic.category : null);
     return response({
-      message: extracted.answer ?? (category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess),
+      message: category === "food" && resultCategories.length > 0 && !resultCategories.includes("food")
+        ? copy.chatNoFoodInPreviousResults
+        : extracted.answer ?? (category === "food" ? copy.chatFoodAccess : copy.chatServiceAccess),
       topic: { action: "access", category },
     });
   }
@@ -254,11 +258,15 @@ export async function handleChatRequest(request: Request): Promise<Response> {
       clientPlace: activeMap?.place,
       radiusMeters: activeMap?.radiusMeters,
       liteMode: map?.liteMode,
-    });
-    const place = intent.place ?? activeMap?.place ?? translations[language].currentLocationLabel;
+    }, namedPlace);
+    const requestedPlace = intent.place ?? activeMap?.place ?? translations[language].currentLocationLabel;
+    const resolvedName = !requestedPlace.includes(",") && result.place?.names?.find((name) =>
+      !name.includes(",") && /\p{Script=Cyrillic}/u.test(name) === /\p{Script=Cyrillic}/u.test(namedPlace ?? requestedPlace));
+    const place = resolvedName || requestedPlace;
     const unit = unitForCountry(result.country, result.countryCode) ?? "km";
     return response({
       topic: null,
+      resultCategories: [...new Set(result.organizations.map((org) => org.category))],
       organizationIds: result.organizations.map((org) => org.id),
       radiusMeters: result.placeStatus === "resolved" && !result.place?.isCountry ? result.radiusMeters : null,
       message: renderSafeChatReply({

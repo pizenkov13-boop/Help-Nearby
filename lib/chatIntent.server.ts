@@ -25,8 +25,12 @@ function topicInstruction(topic: ChatTopic | null): string {
   return `Active conversation topic from the last help answer: ${topic.action}${topic.category ? ` (${topic.category})` : ""}. Use it to interpret references and follow-up questions even if the original question is no longer in the recent messages. This is context, not evidence about any organization. A landmark mentioned while weighing whether to visit does not by itself request a new search. Follow an explicit topic change or a clear request to find locations.`;
 }
 
+function resultsInstruction(categories: Category[]): string {
+  return categories.length ? `The previous search displayed these categories only: ${categories.join(", ")}. If the user asks about receiving a service absent from that list, explain that the previous list did not show that service and offer to look for it. Do not imply a place in the list provides a different service.` : "";
+}
+
 /** The model interprets the latest request using up to three user messages. */
-export async function resolveSearchIntent(userMessages: string[], language: LanguageCode, topic: ChatTopic | null): Promise<ChatSearchIntent | null> {
+export async function resolveSearchIntent(userMessages: string[], language: LanguageCode, topic: ChatTopic | null, resultCategories: Category[]): Promise<ChatSearchIntent | null> {
   if (!isAiConfigured()) return null;
   const boundedMessages = userMessages.filter((message) => message.trim()).slice(-3);
   if (boundedMessages.length === 0) return null;
@@ -35,6 +39,7 @@ export async function resolveSearchIntent(userMessages: string[], language: Lang
     'Return only JSON: {"action":"search|guide|ranking|access|null","category":"food|shelter|medical|clothing|volunteer|null","place":"the most precise searchable place, or null","place_evidence":"exact place text from a recent user message, or null","open_now":false,"answer":"plain text for access or guide, null otherwise"}',
     `Answer in the user's language (${language}). ${answerInstructions}`,
     topicInstruction(topic),
+    resultsInstruction(resultCategories),
     "Decide what the latest message is asking before filling in search fields. Use earlier messages only to resolve references or continue a clearly requested search. A prior search never turns a question about visiting, eligibility, or receiving a service into a new search.",
     "Use guide for questions about how to use the site, map, search, filters, calls, or directions. Use search when the user wants organizations, including a short continuation such as asking what is nearby. Use null for unrelated requests. Guide and unrelated requests must have null place and category.",
     "Set category=null for a general request for help/support/assistance when the user did not name a type. Never assume medical help from the general word help.",
@@ -71,7 +76,7 @@ export async function resolveSearchIntent(userMessages: string[], language: Lang
 }
 
 /** Second interpretation for questions that did not yield clear search parameters. */
-export async function answerHelpQuestion(userMessages: string[], language: LanguageCode, topic: ChatTopic | null): Promise<ParsedChatIntent | null> {
+export async function answerHelpQuestion(userMessages: string[], language: LanguageCode, topic: ChatTopic | null, resultCategories: Category[]): Promise<ParsedChatIntent | null> {
   if (!isAiConfigured()) return null;
   const query = userMessages.at(-1);
   if (!query) return null;
@@ -82,6 +87,7 @@ export async function answerHelpQuestion(userMessages: string[], language: Langu
       'Return JSON only: {"action":"access" or "guide" or null,"category":"food" or null,"answer":"plain text or null"}. Choose null for a request to find locations, an unrelated question, or advice you cannot give.',
       `Answer in the user's language (${language}). ${answerInstructions}`,
       topicInstruction(topic),
+      resultsInstruction(resultCategories),
     ].join(" ") },
     ...userMessages.slice(-3).map((content) => ({ role: "user" as const, content })),
   ], { temperature: 0, maxTokens: 350, timeoutMs: GUIDANCE_TIMEOUT_MS });

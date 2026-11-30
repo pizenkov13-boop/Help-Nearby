@@ -77,6 +77,7 @@ export function ChatWidget() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const hasSearchResults = useRef(false);
   const topic = useRef<unknown>(null);
+  const resultCategories = useRef<string[]>([]);
   // Phones: the panel is full-screen and follows the visual viewport (keyboard-aware).
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
 
@@ -149,12 +150,13 @@ export function ChatWidget() {
           language,
           hasSearchResults: hasSearchResults.current,
           topic: topic.current,
+          resultCategories: resultCategories.current,
         }),
         signal: AbortSignal.timeout(55000),
       });
 
       const responseText = await res.text();
-      let data: { message?: string; error?: string; organizationIds?: string[]; radiusMeters?: number | null; topic?: unknown } | null = null;
+      let data: { message?: string; error?: string; organizationIds?: string[]; radiusMeters?: number | null; topic?: unknown; resultCategories?: string[] } | null = null;
       try {
         data = JSON.parse(responseText);
       } catch {
@@ -170,6 +172,7 @@ export function ChatWidget() {
       if (data.topic !== undefined) topic.current = data.topic;
       if (Array.isArray(data.organizationIds)) {
         hasSearchResults.current = data.organizationIds.length > 0 && typeof data.radiusMeters === "number";
+        resultCategories.current = Array.isArray(data.resultCategories) ? data.resultCategories : [];
       }
 
       setMessages((prev) => [

@@ -1,5 +1,4 @@
 import { mergeOrganizations } from "@/lib/mergeOrganizations";
-import { limitOsmOrganizations } from "@/lib/osmRelevance";
 import { filterOrganizations } from "@/lib/filterOrganizations";
 import { validateOrganizationForNearby } from "@/lib/organizationCoordinates";
 import { distanceMiles } from "@/lib/geo";
@@ -181,10 +180,10 @@ export async function searchAllSources(
 
     // A country directory with no local points cannot establish that a city search succeeded.
     result.providerFailed = catalog.failed && (location ? !osmResponded : directory.failed);
-    return limitOsmOrganizations(filterOrganizations(mergeOrganizations(
+    return filterOrganizations(mergeOrganizations(
       batches[0][2],
       batches.slice(1).flatMap(([, , entries]) => entries),
-    ), { category: input.category ?? "all", openNow: input.openNow ?? false, searchQuery: "" }));
+    ), { category: input.category ?? "all", openNow: input.openNow ?? false, searchQuery: "" });
   };
 
   const found = location
@@ -192,6 +191,8 @@ export async function searchAllSources(
       liteMode,
       startTierIndex: getTierIndex(result.radiusMeters, liteMode),
       autoExpand: fixedRadius === null,
+      needsMoreVariety: input.category ? undefined : (organizations) =>
+        new Set(organizations.map((org) => org.category)).size < 3,
     })).organizations
     : await fetchAtRadius(result.radiusMeters);
   if (location) {
@@ -199,7 +200,19 @@ export async function searchAllSources(
     found.sort((a, b) => distance(a) - distance(b));
   }
   result.radiusMeters = latestRadius;
-  result.organizations = found.slice(0, options.limit ?? CHAT_SEARCH_MAX_RESULTS).map((org) => {
+  const limit = options.limit ?? CHAT_SEARCH_MAX_RESULTS;
+  const nearestPerCategory = new Map<Category, Organization>();
+  if (!input.category) {
+    for (const org of found) {
+      if (!nearestPerCategory.has(org.category)) nearestPerCategory.set(org.category, org);
+    }
+  }
+  const featured = new Set([...nearestPerCategory.values()].slice(0, limit));
+  for (const org of found) {
+    if (featured.size >= limit) break;
+    featured.add(org);
+  }
+  result.organizations = found.filter((org) => featured.has(org)).map((org) => {
     const source = sources.get(org.id) ?? "Supabase";
     return {
       id: org.id,

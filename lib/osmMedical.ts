@@ -53,6 +53,12 @@ const EXCLUDED_SPECIALITY =
 const EXCLUDED_NAME =
   /cosmetic|aesthetic|plastic surg|enhancement|fertility|\bivf\b|surrogat|egg donor|sperm|botox|med ?spa|hair (transplant|restoration)|liposuction|laser (hair|skin)|косметолог|эстетич|пластическ|репродукт|суррогат|\bэко\b|фертильн|cosm[eé]tic|esth[eé]tique|reproduc|f[eé]rtil|ästhetik|kosmetik|fruchtbarkeit|leihmutter/i;
 
+const SPECIALIST_CLINIC_NAME = /\b(?:skin\s*(?:and|&)\s*hair|hair\s+clinic|tricholog\w*)\b|клиник[аеи]\s+волос|трихолог/iu;
+
+export function isSpecialistClinicName(name: string): boolean {
+  return EXCLUDED_NAME.test(name) || SPECIALIST_CLINIC_NAME.test(name);
+}
+
 function specialities(tags: Record<string, string>): string[] {
   const raw = [
     tags["healthcare:speciality"],
@@ -91,7 +97,7 @@ export function isGenuineMedicalOsmElement(
   if (amenity === "veterinary" || healthcare === "veterinary") return false;
   if (healthcare === "alternative") return false;
   if (specs.some((spec) => EXCLUDED_SPECIALITY.test(spec))) return false;
-  if (EXCLUDED_NAME.test(name)) return false;
+  if (isSpecialistClinicName(name)) return false;
   if (healthcare && !MEDICAL_HEALTHCARE.has(healthcare)) {
     // dentist is the only non-listed value that may still pass, and only with emergency care.
     return healthcare === "dentist" && emergency === "yes";

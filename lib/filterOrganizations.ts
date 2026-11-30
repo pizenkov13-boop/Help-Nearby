@@ -1,5 +1,6 @@
 import { isPharmacyOrganization } from "@/lib/pharmacyFilter";
 import { isConfidentlyOpen } from "@/lib/confidentOpenStatus";
+import { isSpecialistClinicName } from "@/lib/osmMedical";
 import type { FilterState, Organization } from "@/lib/types";
 
 export function filterOrganizations(
@@ -11,6 +12,8 @@ export function filterOrganizations(
   return orgs.filter((org) => {
     // Reject older cached pharmacy results as well as newly fetched ones.
     if (isPharmacyOrganization(org)) return false;
+    // Apply the same relevance checks to saved records and fresh OSM results.
+    if (org.categories.every((category) => category === "medical") && isSpecialistClinicName(org.name)) return false;
     if (
       filters.category !== "all" &&
       !org.categories.includes(filters.category)

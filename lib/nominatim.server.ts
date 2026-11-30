@@ -225,6 +225,7 @@ export async function waitForNominatimSlot(): Promise<void> {
 export async function nominatimSearchDetailed(
   query: string,
   timeoutMs: number,
+  acceptsNames: (names: string[]) => boolean = () => true,
 ): Promise<{
   lat: number;
   lng: number;
@@ -239,7 +240,7 @@ export async function nominatimSearchDetailed(
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", query.trim());
   url.searchParams.set("format", "json");
-  url.searchParams.set("limit", "1");
+  url.searchParams.set("limit", "5");
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("accept-language", "en");
   url.searchParams.set("namedetails", "1");
@@ -254,25 +255,26 @@ export async function nominatimSearchDetailed(
     lat: string;
     lon: string;
     name?: string;
+    display_name?: string;
     namedetails?: Record<string, string>;
     addresstype?: string;
     address?: { country?: string; country_code?: string };
   }[];
-  const first = data[0];
-  if (!first) return null;
-
-  const lat = Number(first.lat);
-  const lng = Number(first.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-
-  return {
-    lat,
-    lng,
-    country: first.address?.country ?? null,
-    countryCode: first.address?.country_code?.toUpperCase() ?? null,
-    isCountry: first.addresstype === "country",
-    names: [first.name ?? "", ...Object.values(first.namedetails ?? {})].filter(Boolean),
-  };
+  for (const item of data) {
+    const lat = Number(item.lat);
+    const lng = Number(item.lon);
+    const names = [...new Set([item.name ?? "", ...Object.values(item.namedetails ?? {}), item.display_name ?? ""].filter(Boolean))];
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !acceptsNames(names)) continue;
+    return {
+      lat,
+      lng,
+      country: item.address?.country ?? null,
+      countryCode: item.address?.country_code?.toUpperCase() ?? null,
+      isCountry: item.addresstype === "country",
+      names,
+    };
+  }
+  return null;
 }
 
 export interface PlaceSuggestion {
@@ -317,7 +319,7 @@ export function deduplicatePlaceSuggestions(
   return unique;
 }
 
-async function photonSearchPlaces(
+export async function photonSearchPlaces(
   query: string,
   count: number,
   language: string,

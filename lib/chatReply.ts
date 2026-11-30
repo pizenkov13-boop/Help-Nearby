@@ -262,7 +262,10 @@ export function renderSafeChatReply(args: {
   }
 
   const intro = placeResultsIntro[language].replace("{place}", plainChatText(intent.place));
-  return [intro, ...renderOrganizationLines(organizations, t, language)].join("\n");
+  const medicalOnly = !intent.category && organizations.every((org) => org.category === "medical");
+  return [intro, ...renderOrganizationLines(organizations, t, language),
+    ...(medicalOnly ? ["", translations[language].chatOnlyMedicalResults] : []),
+  ].join("\n");
 }
 
 function renderOrganizationLines(
