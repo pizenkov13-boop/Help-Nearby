@@ -150,9 +150,19 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   }
 
   const sensitive = classifySensitiveIntent(query);
+  const nearby = isNearbyRequest(query);
+  const followUp = isFollowUp(query);
+  const namedPlace = fallbackPlace([query]);
   let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
   try {
     extracted = await resolveSearchIntent(userMessages);
+    // Search history can bias the model when the latest message asks about the service itself.
+    if (!sensitive && userMessages.length > 1 && extracted &&
+      (extracted.action === null || extracted.action === "search") &&
+      !extracted.placeFromLatestMessage && !namedPlace && !nearby && !followUp) {
+      const standalone = await resolveSearchIntent([query], 2500);
+      if (standalone?.action === "access") extracted = standalone;
+    }
   } catch {
     // Search and site guidance can fall back to local interpretation.
   }
@@ -174,8 +184,6 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     });
   }
 
-  const nearby = isNearbyRequest(query);
-  const followUp = isFollowUp(query);
   const history = userMessages.slice(0, -1);
   const placeOnly = hasSearchResults || history.some(isHelpTopic) ? locationFollowUp(query) : null;
   const fallback = fallbackIntent(query, history, followUp, placeOnly);
@@ -193,7 +201,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
     };
   } else {
     const broadHelpWithoutCategory = !detectChatCategory(query) && isGeneralHelpRequest(query);
-    const useActivePoint = nearby && map && !fallbackPlace([query]) && !extracted?.placeFromLatestMessage;
+    const useActivePoint = nearby && map && !namedPlace && !extracted?.placeFromLatestMessage;
     intent = {
       category: broadHelpWithoutCategory ? null : fallback.category ?? extracted?.category ?? null,
       place: useActivePoint ? null : placeOnly && !extracted?.placeFromLatestMessage
