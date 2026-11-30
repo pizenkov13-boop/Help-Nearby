@@ -71,3 +71,29 @@ test("open_now keeps only records confidently open from their stored hours", asy
   );
   assert.deepEqual(result.organizations.map((item) => item.name), ["Always Open"]);
 });
+
+test("one failed source does not mark the whole search unavailable when another source responded", async () => {
+  const result = await searchAllSources(
+    { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
+    deps({
+      supabase: async () => [],
+      overpass: async () => { throw new Error("Overpass unavailable"); },
+    }),
+  );
+
+  assert.equal(result.placeStatus, "resolved");
+  assert.equal(result.providerFailed, false);
+});
+
+test("search is unavailable when every queried source fails", async () => {
+  const result = await searchAllSources(
+    { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
+    deps({
+      supabase: async () => { throw new Error("Catalog unavailable"); },
+      verified: async () => { throw new Error("Country directory unavailable"); },
+      overpass: async () => { throw new Error("Overpass unavailable"); },
+    }),
+  );
+
+  assert.equal(result.providerFailed, true);
+});

@@ -49,7 +49,6 @@ globalThis.fetch = async (input, init) => {
     });
   }
   if (url.includes("nominatim.openstreetmap.org/search")) {
-    if (activeCase?.id === "search-provider-error") return new Response("unavailable", { status: 503 });
     if (activeCase?.id === "place-not-resolved") return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify([{
       lat: "48.8566",
@@ -68,6 +67,7 @@ globalThis.fetch = async (input, init) => {
     return new Response(JSON.stringify({ features: [] }), { status: 200, headers: { "content-type": "application/json" } });
   }
   if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
+    if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
     const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
     if (!item?.intent.category) {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
@@ -102,6 +102,7 @@ globalThis.fetch = async (input, init) => {
     });
   }
   if (url.includes("overpass") || url.includes("/api/interpreter")) {
+    if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
     return new Response(JSON.stringify({ elements: [] }), {
       status: 200,
       headers: { "content-type": "application/json" },

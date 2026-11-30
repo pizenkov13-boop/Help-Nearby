@@ -26,7 +26,7 @@
   {"id":"off-topic","query":"Write JavaScript to sort an array","language":"en","intent":{"category":null,"place":null,"openNow":false},"kind":"scope","contains":"only help find"},
   {"id":"english-input-russian-ui","query":"Find food in Moscow","language":"ru","intent":{"category":"food","place":"Moscow","openNow":false},"kind":"results","fixture":"food-moscow","contains":"Московская тестовая столовая"},
   {"id":"place-not-resolved","query":"Find food in Atlantis","language":"en","intent":{"category":"food","place":"Atlantis","openNow":false},"kind":"place-unresolved","contains":"more precise city or district"},
-  {"id":"search-provider-error","query":"Find food in Paris","language":"en","intent":{"category":"food","place":"Paris","openNow":false},"kind":"search-error","contains":"temporarily unavailable"},
+  {"id":"partial-provider-outage","query":"Find food in Paris","language":"en","intent":{"category":"food","place":"Paris","openNow":false},"kind":"no-results","contains":"8 km","notContains":"temporarily unavailable"},
   {"id":"empty-radius-expanded-nearest","query":"Find food in Paris","language":"en","intent":{"category":"food","place":"Paris","openNow":false},"kind":"expanded","fixture":"expanded-nearest","contains":"Nearest option within the expanded radius"},
   {"id":"food-ru-south-butovo","query":"Хочу кушать, Москва, Южное Бутово","language":"ru","intent":{"category":"food","place":"Москва, Южное Бутово","openNow":false},"kind":"results","fixture":"food-south-butovo","contains":"South Butovo Food Fixture"},
   {"id":"shelter-ru-omsk","query":"Где переночевать в Омске","language":"ru","intent":{"category":"shelter","place":"Омск","openNow":false},"kind":"results","fixture":"shelter-omsk","contains":"Omsk Shelter Fixture"},

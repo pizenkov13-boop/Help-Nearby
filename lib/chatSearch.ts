@@ -121,29 +121,36 @@ function distanceValue(distance: string): number {
 export async function searchAllSources(
   input: ChatSearchInput,
   deps: ChatSearchDeps,
-  options: { timeoutMs?: number; limit?: number; radiusMeters?: number } = {},
+  options: {
+    timeoutMs?: number;
+    geocodeTimeoutMs?: number;
+    limit?: number;
+    radiusMeters?: number;
+    resolvedPlace?: GeocodedPlace;
+  } = {},
 ): Promise<ChatSearchResult> {
   const timeoutMs = options.timeoutMs ?? CHAT_SEARCH_TIMEOUT_MS;
+  const geocodeTimeoutMs = options.geocodeTimeoutMs ?? timeoutMs;
   const limit = options.limit ?? CHAT_SEARCH_MAX_RESULTS;
   const counts = { supabase: 0, osm: 0, hdx: 0, gdho: 0, reliefweb: 0 };
   const radiusMeters = options.radiusMeters ?? CHAT_OVERPASS_RADIUS_METERS;
 
   // 1. Resolve the place to coordinates + country (client coordinates are the fallback).
-  let place: GeocodedPlace | null = null;
+  let place: GeocodedPlace | null = options.resolvedPlace ?? null;
   let location: UserLocation | null = null;
   let country: string | null = null;
   let countryCode: string | null = null;
   let geocodeFailed = false;
 
-  if (input.place) {
-    const geocodeResult = await settleWithStatus(deps.geocode(input.place), null, timeoutMs);
+  if (input.place && !place) {
+    const geocodeResult = await settleWithStatus(deps.geocode(input.place), null, geocodeTimeoutMs);
     place = geocodeResult.value;
     geocodeFailed = geocodeResult.failed;
-    if (place) {
-      location = { lat: place.lat, lng: place.lng };
-      country = place.country;
-      countryCode = place.countryCode;
-    }
+  }
+  if (place) {
+    location = { lat: place.lat, lng: place.lng };
+    country = place.country;
+    countryCode = place.countryCode;
   } else if (input.clientLocation) {
     location = input.clientLocation;
   }
@@ -180,7 +187,11 @@ export async function searchAllSources(
   const supabase = supabaseResult.value;
   const verified = verifiedResult.value;
   const overpass = overpassResult.value;
-  const providerFailed = geocodeFailed || supabaseResult.failed || verifiedResult.failed || overpassResult.failed;
+  const queriedSourceFailures = [supabaseResult.failed];
+  if (country) queriedSourceFailures.push(verifiedResult.failed);
+  if (location && input.category && !place?.isCountry) queriedSourceFailures.push(overpassResult.failed);
+  const allQueriedSourcesFailed = queriedSourceFailures.length > 0 && queriedSourceFailures.every(Boolean);
+  const providerFailed = geocodeFailed || allQueriedSourcesFailed;
 
   // Pharmacies are only relevant when the user asked for medical help.
   const osm =
