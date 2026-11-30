@@ -329,6 +329,7 @@ export type TranslationKey =
   | "placePlacesHeading"
   | "placeSearching"
   | "placeNotFound"
+  | "placeSearchFailed"
   | "placeSearchingNear"
   | "placeUseMyLocation"
   | "resultsNearLabel"
@@ -713,6 +714,7 @@ const en: Record<TranslationKey, string> = {
   placePlacesHeading: "Places",
   placeSearching: "Searching places…",
   placeNotFound: "Place not found. Try a city name, e.g. Nice, France.",
+  placeSearchFailed: "Search is temporarily unavailable. Try again in a moment.",
   placeSearchingNear: "Searching near {place}",
   placeUseMyLocation: "Use my location",
   resultsNearLabel: "Results near: {place}",
@@ -1105,6 +1107,7 @@ const ru: Record<TranslationKey, string> = {
   placePlacesHeading: "Места",
   placeSearching: "Ищем места…",
   placeNotFound: "Место не найдено. Попробуйте название города, например: Ницца, Франция.",
+  placeSearchFailed: "\u041f\u043e\u0438\u0441\u043a \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d. \u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437 \u0447\u0443\u0442\u044c \u043f\u043e\u0437\u0436\u0435.",
   placeSearchingNear: "Поиск рядом: {place}",
   placeUseMyLocation: "Моё местоположение",
   resultsNearLabel: "Результаты рядом с: {place}",
@@ -1498,6 +1501,7 @@ const es: Record<TranslationKey, string> = {
   placePlacesHeading: "Lugares",
   placeSearching: "Buscando lugares…",
   placeNotFound: "Lugar no encontrado. Prueba con el nombre de una ciudad, p. ej. Niza, Francia.",
+  placeSearchFailed: "La búsqueda no está disponible temporalmente. Inténtalo de nuevo en un momento.",
   placeSearchingNear: "Buscando cerca de {place}",
   placeUseMyLocation: "Usar mi ubicación",
   resultsNearLabel: "Resultados cerca de: {place}",
@@ -1892,6 +1896,7 @@ const fr: Record<TranslationKey, string> = {
   placePlacesHeading: "Lieux",
   placeSearching: "Recherche de lieux…",
   placeNotFound: "Lieu introuvable. Essayez un nom de ville, par ex. Nice, France.",
+  placeSearchFailed: "La recherche est temporairement indisponible. Réessayez dans un instant.",
   placeSearchingNear: "Recherche près de {place}",
   placeUseMyLocation: "Utiliser ma position",
   resultsNearLabel: "Résultats près de : {place}",
@@ -2287,6 +2292,7 @@ const de: Record<TranslationKey, string> = {
   placePlacesHeading: "Orte",
   placeSearching: "Orte werden gesucht…",
   placeNotFound: "Ort nicht gefunden. Versuchen Sie einen Städtenamen, z. B. Nizza, Frankreich.",
+  placeSearchFailed: "Die Suche ist vorübergehend nicht verfügbar. Versuchen Sie es gleich noch einmal.",
   placeSearchingNear: "Suche in der Nähe von {place}",
   placeUseMyLocation: "Meinen Standort verwenden",
   resultsNearLabel: "Ergebnisse in der Nähe von: {place}",
@@ -2668,6 +2674,7 @@ const zh: Record<TranslationKey, string> = {
   placePlacesHeading: "地点",
   placeSearching: "正在搜索地点…",
   placeNotFound: "未找到该地点。请尝试城市名称，例如：法国尼斯。",
+  placeSearchFailed: "搜索暂时不可用，请稍后重试。",
   placeSearchingNear: "正在搜索 {place} 附近",
   placeUseMyLocation: "使用我的位置",
   resultsNearLabel: "附近结果：{place}",
@@ -3057,6 +3064,7 @@ const ar: Record<TranslationKey, string> = {
   placePlacesHeading: "أماكن",
   placeSearching: "جارٍ البحث عن أماكن…",
   placeNotFound: "لم يتم العثور على المكان. جرّب اسم مدينة، مثل: نيس، فرنسا.",
+  placeSearchFailed: "البحث غير متاح مؤقتًا. حاول مرة أخرى بعد قليل.",
   placeSearchingNear: "البحث بالقرب من {place}",
   placeUseMyLocation: "استخدام موقعي",
   resultsNearLabel: "النتائج قرب: {place}",

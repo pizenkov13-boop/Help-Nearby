@@ -7,7 +7,10 @@ import { withTimeout } from "@/lib/ttlCache";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const GEOCODE_TIMEOUT_MS = 4000;
+const GEOCODE_TIMEOUT_MS = 6000;
+// Include one queued Nominatim request plus Nominatim and Photon provider attempts.
+const GEOCODE_TOTAL_TIMEOUT_MS = GEOCODE_TIMEOUT_MS * 2 + 1500;
+const GEOCODE_TIMED_OUT = Symbol("geocode timed out");
 
 /**
  * Body: { q, limit?, lang? }. The typed place or address travels in the POST body, never in the
@@ -31,17 +34,22 @@ export async function POST(request: Request) {
     const language = LANGUAGES.some((l) => l.code === requested) ? requested : "en";
 
     try {
-      const results = await withTimeout(
+      const results = await withTimeout<
+        Awaited<ReturnType<typeof nominatimSearchPlaces>> | typeof GEOCODE_TIMED_OUT
+      >(
         nominatimSearchPlaces(q, limit, language, GEOCODE_TIMEOUT_MS),
-        GEOCODE_TIMEOUT_MS + 500,
-        null,
+        GEOCODE_TOTAL_TIMEOUT_MS,
+        GEOCODE_TIMED_OUT,
       );
-      if (results === null) {
+      if (results === GEOCODE_TIMED_OUT) {
         return NextResponse.json({ error: "Geocoding timed out." }, { status: 504 });
       }
+      if (results === null) {
+        return NextResponse.json({ error: "Geocoding unavailable." }, { status: 502 });
+      }
       return NextResponse.json({ results });
-    } catch (error) {
-      console.error("[api/geocode] places", error instanceof Error ? error.message : "failed");
+    } catch {
+      console.error("[api/geocode] places request failed");
       return NextResponse.json({ error: "Geocoding failed." }, { status: 502 });
     }
   }
@@ -54,8 +62,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(coords);
-  } catch (error) {
-    console.error("[api/geocode]", error);
+  } catch {
+    console.error("[api/geocode] request failed");
     return NextResponse.json({ error: "Geocoding failed." }, { status: 502 });
   }
 }

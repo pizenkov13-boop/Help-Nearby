@@ -130,6 +130,29 @@ test.describe("Place search", () => {
     await expect(page.getByTestId("place-label")).not.toContainText("Zzzzqqq");
   });
 
+  test("a geocoder failure is distinct from not found and clears when the query changes", async ({ page }) => {
+    await openSearch(page);
+    await page.unroute(/\/api\/geocode(?!\/reverse)/);
+    await page.route(/\/api\/geocode(?!\/reverse)/, (route) => {
+      const query = String(route.request().postDataJSON()?.q ?? "").toLowerCase();
+      if (query === "paris") return json(route, { error: "Geocoding failed." }, 502);
+      return json(route, { results: [
+        { name: "Moscow, Russia", lat: 55.7558, lng: 37.6173, country: "Russia", countryCode: "RU" },
+      ] });
+    });
+
+    const search = page.locator("#org-search");
+    await search.fill("Paris");
+    await search.press("Enter");
+    await expect(page.getByTestId("place-error")).toHaveText(
+      "Search is temporarily unavailable. Try again in a moment.",
+    );
+
+    await search.fill("Moscow");
+    await expect(page.getByTestId("place-error")).toHaveCount(0);
+    await expect(page.getByTestId("place-suggestion").first()).toHaveText("Moscow, Russia");
+  });
+
   test("works in lite mode (list only, no map) and on a phone-sized screen", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("help-nearby-view-mode", "lite");

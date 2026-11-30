@@ -280,15 +280,106 @@ export interface PlaceSuggestion {
 
 const placeCache = createTtlCache<PlaceSuggestion[]>(60 * 60 * 1000, 500);
 
+function normalizedPlaceName(place: PlaceSuggestion): string {
+  const name = place.name.trim().toLocaleLowerCase();
+  const countrySuffix = place.country ? `, ${place.country.trim().toLocaleLowerCase()}` : "";
+  return countrySuffix && name.endsWith(countrySuffix)
+    ? name.slice(0, -countrySuffix.length)
+    : name;
+}
+
+export function deduplicatePlaceSuggestions(
+  places: PlaceSuggestion[],
+  count: number,
+): PlaceSuggestion[] {
+  const unique: PlaceSuggestion[] = [];
+  for (const place of places) {
+    const name = normalizedPlaceName(place);
+    const duplicate = unique.some((existing) => {
+      if (normalizedPlaceName(existing) !== name) return false;
+      const sameCountry = Boolean(
+        place.countryCode &&
+          existing.countryCode &&
+          place.countryCode.toUpperCase() === existing.countryCode.toUpperCase(),
+      );
+      const nearby = Math.abs(place.lat - existing.lat) <= 0.1 &&
+        Math.abs(place.lng - existing.lng) <= 0.1;
+      return sameCountry || nearby;
+    });
+    if (!duplicate) unique.push(place);
+    if (unique.length >= count) break;
+  }
+  return unique;
+}
+
+async function photonSearchPlaces(
+  query: string,
+  count: number,
+  language: string,
+  timeoutMs: number,
+): Promise<PlaceSuggestion[] | null> {
+  const url = new URL("https://photon.komoot.io/api/");
+  url.searchParams.set("q", query);
+  url.searchParams.set("limit", String(count));
+  if (language) url.searchParams.set("lang", language);
+
+  let response = await fetch(url.toString(), {
+    headers: { "User-Agent": "HelpNearby/1.0 (help-nearby.app)" },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (response.status === 400 && language) {
+    // Public Photon instances can expose different result-language sets; retry without preference.
+    url.searchParams.delete("lang");
+    response = await fetch(url.toString(), {
+      headers: { "User-Agent": "HelpNearby/1.0 (help-nearby.app)" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  }
+  if (!response.ok) return null;
+
+  const data = (await response.json()) as {
+    features?: {
+      geometry?: { coordinates?: [number, number] };
+      properties?: {
+        name?: string;
+        city?: string;
+        country?: string;
+        countrycode?: string;
+      };
+    }[];
+  };
+  const places: PlaceSuggestion[] = [];
+  for (const feature of data.features ?? []) {
+    const coordinates = feature.geometry?.coordinates;
+    if (!coordinates || coordinates.length < 2) continue;
+    const [lng, lat] = coordinates;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+
+    const properties = feature.properties;
+    const country = properties?.country ?? null;
+    const head = properties?.name?.trim() || properties?.city?.trim();
+    if (!head) continue;
+    const includesCountry = country && head.toLocaleLowerCase().includes(country.toLocaleLowerCase());
+    places.push({
+      name: country && !includesCountry ? `${head}, ${country}` : head,
+      lat,
+      lng,
+      country,
+      countryCode: properties?.countrycode?.toUpperCase() ?? null,
+    });
+  }
+  return deduplicatePlaceSuggestions(places, count);
+}
+
 /**
  * Place autocomplete / forward geocoding with up to `limit` results.
- * Cached for an hour and serialised to Nominatim's 1 request/second policy.
+ * Successful result sets are cached for an hour and requests are serialised to Nominatim's 1 request/second policy.
  */
 export async function nominatimSearchPlaces(
   query: string,
   limit: number,
   language = "en",
-  timeoutMs = 4000,
+  timeoutMs = 6000,
 ): Promise<PlaceSuggestion[] | null> {
   const q = query.trim().slice(0, 120);
   if (q.length < 2) return [];
@@ -298,46 +389,63 @@ export async function nominatimSearchPlaces(
   const cached = placeCache.get(key);
   if (cached) return cached;
 
-  await waitForNominatimSlot();
+  let nominatimResults: PlaceSuggestion[] = [];
+  try {
+    await waitForNominatimSlot();
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.searchParams.set("q", q);
+    url.searchParams.set("format", "json");
+    url.searchParams.set("limit", String(count * 2));
+    url.searchParams.set("addressdetails", "1");
+    url.searchParams.set("accept-language", language);
 
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("q", q);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("limit", String(count));
-  url.searchParams.set("addressdetails", "1");
-  url.searchParams.set("accept-language", language);
-
-  const response = await fetch(url.toString(), {
-    headers: { "User-Agent": "HelpNearby/1.0 (help-nearby.app)" },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!response.ok) return null;
-
-  const data = (await response.json()) as {
-    lat: string;
-    lon: string;
-    name?: string;
-    display_name?: string;
-    address?: { country?: string; country_code?: string };
-  }[];
-
-  const results: PlaceSuggestion[] = [];
-  for (const item of data) {
-    const lat = Number(item.lat);
-    const lng = Number(item.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-    const head = item.name || item.display_name?.split(",")[0]?.trim() || q;
-    const country = item.address?.country ?? null;
-    results.push({
-      name: country && !head.includes(country) ? `${head}, ${country}` : head,
-      lat,
-      lng,
-      country,
-      countryCode: item.address?.country_code?.toUpperCase() ?? null,
+    const response = await fetch(url.toString(), {
+      headers: { "User-Agent": "HelpNearby/1.0 (help-nearby.app)" },
+      signal: AbortSignal.timeout(timeoutMs),
     });
+    if (response.ok) {
+      const data = (await response.json()) as {
+        lat: string;
+        lon: string;
+        name?: string;
+        display_name?: string;
+        address?: { country?: string; country_code?: string };
+      }[];
+      const places: PlaceSuggestion[] = [];
+      for (const item of data) {
+        const lat = Number(item.lat);
+        const lng = Number(item.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const head = item.name || item.display_name?.split(",")[0]?.trim() || q;
+        const country = item.address?.country ?? null;
+        places.push({
+          name: country && !head.toLocaleLowerCase().includes(country.toLocaleLowerCase())
+            ? `${head}, ${country}`
+            : head,
+          lat,
+          lng,
+          country,
+          countryCode: item.address?.country_code?.toUpperCase() ?? null,
+        });
+      }
+      nominatimResults = deduplicatePlaceSuggestions(places, count);
+    }
+  } catch {
+    // Try Photon below; provider errors and user queries are deliberately not logged.
   }
 
-  // Cache empty answers too (short-lived by the cache TTL) so repeated typos stay cheap.
-  placeCache.set(key, results);
-  return results;
+  if (nominatimResults.length > 0) {
+    placeCache.set(key, nominatimResults);
+    return nominatimResults;
+  }
+
+  try {
+    const photonResults = await photonSearchPlaces(q, count, language, timeoutMs);
+    if (photonResults === null) return null;
+    if (photonResults.length > 0) placeCache.set(key, photonResults);
+    return photonResults;
+  } catch {
+    // Do not cache provider failures, and do not log the query.
+    return null;
+  }
 }

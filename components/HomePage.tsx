@@ -110,6 +110,7 @@ export function HomePage() {
   const [searchPlace, setSearchPlace] = useState<PlaceResult | null>(null);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [placeSearching, setPlaceSearching] = useState(false);
+  const placeSearchRunIdRef = useRef(0);
   const [flyTarget, setFlyTarget] = useState<{ lat: number; lng: number; key: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   // Why the last location request did not give a position (shown with the city field).
@@ -544,12 +545,17 @@ export function HomePage() {
   }, [searchParams, mapExpanded, handleFindHelp]);
 
   const updateSearchQuery = useCallback((searchQuery: string) => {
+    placeSearchRunIdRef.current += 1;
+    setPlaceError(null);
+    setPlaceSearching(false);
     setFilters((prev) => ({ ...prev, searchQuery }));
   }, []);
 
   const activatePlace = useCallback(
     (place: PlaceResult) => {
+      placeSearchRunIdRef.current += 1;
       setPlaceError(null);
+      setPlaceSearching(false);
       setSearchPlace(place);
       setFilters((prev) => ({ ...prev, searchQuery: "" }));
       setSelected(null);
@@ -570,27 +576,35 @@ export function HomePage() {
     async (text: string) => {
       const query = text.trim();
       if (!query) return;
+      const runId = ++placeSearchRunIdRef.current;
       setPlaceSearching(true);
       setPlaceError(null);
       try {
         const outcome = await fetchPlaces(query, 1, language);
-        const place = outcome.status === "ok" ? outcome.places[0] : undefined;
+        if (runId !== placeSearchRunIdRef.current) return;
+        if (outcome.status === "error") {
+          setPlaceError(t("placeSearchFailed"));
+          return;
+        }
+        const place = outcome.places[0];
         if (!place) {
           setPlaceError(t("placeNotFound"));
           return;
         }
         activatePlace(place);
       } finally {
-        setPlaceSearching(false);
+        if (runId === placeSearchRunIdRef.current) setPlaceSearching(false);
       }
     },
     [language, t, activatePlace],
   );
 
   const handleUseMyLocation = useCallback(() => {
+    placeSearchRunIdRef.current += 1;
     searchPlaceRef.current = null;
     setSearchPlace(null);
     setPlaceError(null);
+    setPlaceSearching(false);
     lastSearchAreaRef.current = null;
     askForLocation({ fly: true, clearOnIssue: true });
   }, [askForLocation]);
