@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Loader2, MessageCircle, Send, X } from "lucide-react";
+import { getChatContext } from "@/lib/chatClientContext";
 import { ChatMessageText } from "@/components/ChatMessageText";
 import { CHAT_OPEN_EVENT } from "@/lib/uiEvents";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
@@ -142,9 +143,10 @@ export function ChatWidget() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: apiMessages,
+          map: getChatContext(),
           language,
         }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(29000),
       });
 
       const responseText = await res.text();

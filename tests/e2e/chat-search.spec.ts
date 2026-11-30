@@ -27,7 +27,6 @@ const NO_VERIFIED = { hdx: [], gdho: [], reliefweb: [] };
 function deps(overrides: Partial<ChatSearchDeps>): ChatSearchDeps {
   return {
     geocode: async () => null,
-    reverse: async () => null,
     supabase: async () => [],
     verified: async () => NO_VERIFIED,
     overpass: async () => [],
@@ -44,7 +43,7 @@ const nice: GeocodedPlace = {
 };
 
 test.describe("AI chat server-side search", () => {
-  test("city with Supabase results (Nice): catalog first, then OSM, labelled by source", async () => {
+  test("city with Supabase results (Nice): map eligibility and source labels", async () => {
     const result = await searchAllSources(
       { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
       deps({
@@ -63,19 +62,17 @@ test.describe("AI chat server-side search", () => {
       }),
     );
 
-    expect(result.counts).toMatchObject({ supabase: 1, osm: 1, reliefweb: 1 });
+    expect(result.counts).toMatchObject({ supabase: 1, reliefweb: 0 });
     expect(result.organizations.map((o) => [o.name, o.source])).toEqual([
-      ["CRF Nice Aide alimentaire", "Supabase"],
       ["Soupe Populaire Nice", "OSM"],
-      ["Secours Populaire", "ReliefWeb"],
+      ["CRF Nice Aide alimentaire", "Supabase"],
     ]);
-    expect(result.organizations[0]!.distance).toBe("0.4 mi");
+    expect(result.organizations[0]!.distance).toBe("0.1008 mi");
     expect(result.organizations[0]!.countryLevel).toBe(false);
-    expect(result.organizations[2]!.countryLevel).toBe(true);
-    // Pharmacies are excluded unless the user asked for medical help.
+    // Pharmacies are excluded by the same filter as the map.
     expect(result.organizations.some((o) => o.name.includes("Pharmacie"))).toBe(false);
 
-    expect(result.organizations[0]).toMatchObject({
+    expect(result.organizations[1]).toMatchObject({
       name: "CRF Nice Aide alimentaire",
       address: base.address,
       hours: base.hoursRaw,
@@ -125,34 +122,32 @@ test.describe("AI chat server-side search", () => {
     expect(result.organizations).toEqual([]);
   });
 
-  test("a failing or slow source does not break the others", async () => {
+  test("a slow OSM source does not discard Supabase", async () => {
     const result = await searchAllSources(
       { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
       deps({
         geocode: async () => nice,
-        supabase: async () => {
-          throw new Error("db down");
-        },
+        supabase: async () => [org({ id: "catalog", name: "Catalog result", lat: nice.lat, lng: nice.lng })],
         overpass: () => new Promise(() => {}), // never resolves
         verified: async () => ({
           ...NO_VERIFIED,
-          gdho: [org({ id: "gdho-9", name: "GDHO Only", country: "France", lat: 0, lng: 0 })],
+          gdho: [org({ id: "gdho-9", name: "GDHO Only", country: "France", lat: 43.7103, lng: 7.262, address: "12 Rue de la Paix", city: "Nice" })],
         }),
       }),
       { timeoutMs: 200 },
     );
-    expect(result.organizations.map((o) => o.name)).toEqual(["GDHO Only"]);
+    expect(result.organizations.map((o) => o.name)).toEqual(["Catalog result"]);
   });
 
-  test("caps results at 10", async () => {
+  test("caps results at 5", async () => {
     const many = Array.from({ length: 15 }, (_, i) =>
-      org({ id: `s${i}`, name: `Org ${i}`, lat: 43 + i, lng: 7 + i, distance: `${i} mi` }),
+      org({ id: `s${i}`, name: `Org ${i}`, lat: 43.71 + i * 0.0001, lng: 7.262, distance: `${i} mi` }),
     );
     const result = await searchAllSources(
       { place: "Nice", category: null, clientLocation: null, clientCountry: null },
       deps({ geocode: async () => nice, supabase: async () => many }),
     );
-    expect(result.organizations).toHaveLength(10);
+    expect(result.organizations).toHaveLength(5);
   });
 
   test("the category filter is enforced against every source", async () => {
@@ -173,8 +168,8 @@ test.describe("AI chat server-side search", () => {
   });
 
   test("open-now includes only organizations with confidently verified current hours", async () => {
-    const open = org({ id: "always-open", name: "Always Open", hoursRaw: "24/7", distance: "0.1 mi" });
-    const unknown = org({ id: "hours-unknown", name: "Unknown Hours", hoursRaw: "", distance: "0.2 mi" });
+    const open = org({ id: "always-open", name: "Always Open", lat: nice.lat, lng: nice.lng, hoursRaw: "24/7", distance: "0.1 mi" });
+    const unknown = org({ id: "hours-unknown", name: "Unknown Hours", lat: nice.lat, lng: nice.lng, hoursRaw: "", distance: "0.2 mi" });
     const result = await searchAllSources(
       { place: "Nice", category: "food", openNow: true, clientLocation: null, clientCountry: null },
       deps({

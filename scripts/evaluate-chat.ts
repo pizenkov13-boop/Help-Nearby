@@ -59,15 +59,10 @@ function row(item: EvalCase): { id: string; status: "PASS" | "FAIL"; details: st
     language: detectChatLanguage(item.query, item.language),
     searchFailed: item.kind === "search-error",
     outcome: {
-      status: item.kind === "place-unresolved" ? "unresolved" : item.kind === "expanded" ? "expanded" : item.kind === "expanded-empty" ? "expanded-empty" : "resolved",
+      status: item.kind === "place-unresolved" ? "unresolved" : "resolved",
       placeNotResolved: "I couldn't identify that place. Please enter a more precise city or district.",
       searchUnavailable: "Search is temporarily unavailable. Try again in a moment.",
-      noResultsInRadius: "I found no organizations within {radius} km of {place}. Our data there may be incomplete. I widened the search to {expandedRadius} km.",
-      noResultsAfterExpandedSearch: "No organizations were found within {radius} km or even within {expandedRadius} km of {place}. Our data for this area may be incomplete. Try a nearby larger city or search on the site map.",
-      nearestInExpandedRadius: "Nearest option within the expanded radius ({distance}):",
-      radiusKm: 8,
-      expandedRadiusKm: 15,
-      place: item.intent.place ?? "Paris",
+      checkedRadius: "40 km",
     },
   });
   const hasData = organizations.length > 0;

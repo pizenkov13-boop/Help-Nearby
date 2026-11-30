@@ -392,41 +392,6 @@ export async function fetchCountries(): Promise<string[]> {
   }
 }
 
-export interface ChatCatalogQuery {
-  country: string | null;
-  city: string | null;
-  category: Category | null;
-  location: UserLocation | null;
-  radiusMeters?: number;
-}
-
-/** Same eligible catalog records as the nearby map, nearest first when coordinates are known. */
-export async function fetchCatalogForChat(
-  query: ChatCatalogQuery,
-  limit = 30,
-): Promise<Organization[]> {
-  let orgs = await fetchOrganizations(query.location, {
-    country: query.country ?? undefined,
-    radiusMeters: query.location ? query.radiusMeters : undefined,
-    strict: true,
-  });
-  if (!query.country && query.city) {
-    const city = query.city.toLocaleLowerCase();
-    orgs = orgs.filter((org) => org.city.toLocaleLowerCase().includes(city));
-  }
-  if (!query.location) return orgs.slice(0, limit);
-
-  const here = query.location;
-  return orgs
-    .map((org) => ({
-      org,
-      miles: distanceMiles(here.lat, here.lng, org.lat, org.lng),
-    }))
-    .sort((a, b) => a.miles - b.miles)
-    .slice(0, limit)
-    .map(({ org }) => org);
-}
-
 export const RECENT_PAGE_SIZE = 30;
 
 export interface FetchRecentOptions {

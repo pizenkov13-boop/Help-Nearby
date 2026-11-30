@@ -21,7 +21,10 @@ function normalizedTokens(value: string): string[] {
 function placeWasMentioned(query: string, place: string): boolean {
   const normalizedQuery = query.toLowerCase().normalize("NFC");
   const normalizedPlace = place.toLowerCase().normalize("NFC");
-  if (normalizedQuery.includes(normalizedPlace)) return true;
+  if (/[\p{Script=Han}]/u.test(normalizedPlace) && normalizedQuery.includes(normalizedPlace)) return true;
+  if (` ${normalizedTokens(normalizedQuery).join(" ")} `.includes(
+    ` ${normalizedTokens(normalizedPlace).join(" ")} `,
+  )) return true;
   const queryTokens = normalizedTokens(query);
   const placeTokens = normalizedTokens(place);
   return placeTokens.length > 0 && placeTokens.every((placeToken) => {
@@ -61,9 +64,11 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
     const evidence = typeof parsed.place_evidence === "string" ? parsed.place_evidence.trim() : null;
     const placeIsGrounded = candidate && (
       placeWasMentioned(query, candidate) ||
-      Boolean(evidence && evidence.length >= 2 && query.toLocaleLowerCase().includes(evidence.toLocaleLowerCase()))
+      Boolean(evidence && evidence.length >= 2 && normalizedTokens(evidence).length > 0 &&
+        ` ${normalizedTokens(query).join(" ")} `.includes(` ${normalizedTokens(evidence).join(" ")} `))
     );
-    const place = placeIsGrounded ? candidate : null;
+    const place = placeIsGrounded && !/^(?:me|us|nearby|меня|нас|мной|нами|рядом|поблизости)$/iu.test(candidate)
+      ? candidate : null;
     return {
       category,
       place,

@@ -1,3 +1,4 @@
+import { getPhoneTelUrl } from "@/lib/orgUtils";
 import type { Category, LanguageCode } from "@/lib/types";
 import { translations } from "@/lib/i18n/translations";
 
@@ -221,15 +222,11 @@ export function renderSafeChatReply(args: {
   language: LanguageCode;
   searchFailed?: boolean;
   outcome?: {
-    status: "unresolved" | "expanded" | "expanded-empty" | "resolved" | "error";
+    status: "unresolved" | "resolved";
     placeNotResolved: string;
     searchUnavailable: string;
-    noResultsInRadius: string;
-    noResultsAfterExpandedSearch: string;
-    nearestInExpandedRadius: string;
-    radiusKm: number;
-    expandedRadiusKm: number;
-    place: string;
+    checkedRadius?: string;
+    noResultsInRadius?: string;
   };
 }): string {
   const { query, intent, organizations, language, searchFailed = false, outcome } = args;
@@ -242,7 +239,7 @@ export function renderSafeChatReply(args: {
       return parts.join(" ");
     }
     if (organizations.length === 0) {
-      parts.push(t.none);
+      parts.push(searchFailed ? outcome?.searchUnavailable ?? t.providerError : t.none);
       return parts.join(" ");
     }
     parts.push(t.offerMedical);
@@ -254,41 +251,48 @@ export function renderSafeChatReply(args: {
   if (!intent.place) return t.askPlace;
   if (searchFailed) return outcome?.searchUnavailable ?? t.providerError;
   if (outcome?.status === "unresolved") return outcome.placeNotResolved;
-  if (outcome?.status === "expanded-empty") {
-    return outcome.noResultsAfterExpandedSearch
-      .replace("{radius}", String(outcome.radiusKm))
-      .replace("{place}", outcome.place)
-      .replace("{expandedRadius}", String(outcome.expandedRadiusKm));
+  if (organizations.length === 0) {
+    if (!outcome?.checkedRadius) return t.none;
+    return outcome.noResultsInRadius?.replace("{radius}", outcome.checkedRadius) ??
+      `${t.none} (${outcome.checkedRadius})`;
   }
-  if (outcome?.status === "expanded") {
-    const intro = outcome.noResultsInRadius
-      .replace("{radius}", String(outcome.radiusKm))
-      .replace("{place}", outcome.place)
-      .replace("{expandedRadius}", String(outcome.expandedRadiusKm));
-    if (organizations.length > 0) {
-      const distance = organizations[0]!.distance || t.unknown;
-      return [intro, outcome.nearestInExpandedRadius.replace("{distance}", distance), ...renderOrganizationLines(organizations, t, language, !intent.category)].join("\n");
-    }
-    return intro;
-  }
-  if (organizations.length === 0) return t.none;
 
-  const intro = placeResultsIntro[language].replace("{place}", intent.place);
-  return [intro, ...renderOrganizationLines(organizations, t, language, !intent.category)].join("\n");
+  const intro = placeResultsIntro[language].replace("{place}", plainChatText(intent.place));
+  return [intro, ...renderOrganizationLines(organizations, t, language)].join("\n");
 }
 
 function renderOrganizationLines(
   organizations: SafeReplyOrganization[],
   t: (typeof copy)[LanguageCode],
   language: LanguageCode,
-  includeCategory = false,
+  includeCategory = true,
 ): string[] {
   return organizations.slice(0, 5).map((org) => {
-    const address = org.countryLevel ? t.countryAddress : org.address || t.unknown;
+    const address = org.countryLevel ? t.countryAddress : org.address;
     const categoryKey = org.category && categoryTranslationKeys[org.category as Category];
     const category = includeCategory && categoryKey ? ` [${translations[language][categoryKey]}]` : "";
-    return `• ${org.name}${category} — ${address}; ${t.phoneLabel}: ${org.phone || t.unknown}; ${t.hoursLabel}: ${org.hours || t.unknown}`;
+    const phoneNumber = org.phone.trim();
+    const telUrl = getPhoneTelUrl(phoneNumber);
+    const phone = /^tel:\+?\d{3,20}$/.test(telUrl) && /^[+\d ().-]+$/.test(phoneNumber)
+      ? `[${plainChatText(phoneNumber)}](${telUrl})` : plainChatText(phoneNumber);
+    const destination = !org.countryLevel && org.address.trim()
+      ? encodeURIComponent(`${org.name}, ${org.address}`).replace(/[()]/g, (char) => char === "(" ? "%28" : "%29") : "";
+    const directions = destination
+      ? `[${translations[language].getDirections}](https://www.google.com/maps/dir/?api=1&destination=${destination})`
+      : "";
+    const details = [
+      plainChatText(address),
+      org.distance,
+      phone && `${t.phoneLabel}: ${phone}`,
+      org.hours && `${t.hoursLabel}: ${plainChatText(org.hours)}`,
+      directions,
+    ].filter(Boolean);
+    return [`- ${plainChatText(org.name)}${category}`, ...details].join(" · ");
   });
+}
+
+function plainChatText(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").replace(/\[/g, "［");
 }
 
 const categoryTranslationKeys: Record<Category, keyof (typeof translations)["en"]> = {

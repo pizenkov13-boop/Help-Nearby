@@ -1,26 +1,19 @@
-/** Latest search results known to the page, shared with the chat widget (client only). */
-export interface ChatContextOrganization {
-  name: string;
-  category: string;
-  city: string;
-  phone: string;
-  source_url: string;
-  verified: boolean;
-}
-
+/** Latest active map search, shared with the chat widget on the client. */
 export interface ChatClientContext {
-  country: string;
-  /** The user's current search location, when known. */
-  location?: { lat: number; lng: number } | null;
-  organizations: ChatContextOrganization[];
+  location: { lat: number; lng: number };
+  place: string | null;
+  country: string | null;
+  countryCode: string | null;
+  radiusMeters: number | null;
+  liteMode: boolean;
 }
 
-let current: ChatClientContext = { country: "", organizations: [] };
+let current: ChatClientContext | null = null;
 
-export function setChatContext(next: ChatClientContext): void {
+export function setChatContext(next: ChatClientContext | null): void {
   current = next;
 }
 
-export function getChatContext(): ChatClientContext {
+export function getChatContext(): ChatClientContext | null {
   return current;
 }

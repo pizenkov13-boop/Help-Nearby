@@ -35,7 +35,6 @@ function org(overrides: Partial<Organization>): Organization {
 function deps(overrides: Partial<ChatSearchDeps>): ChatSearchDeps {
   return {
     geocode: async () => place,
-    reverse: async () => null,
     supabase: async () => [],
     verified: async () => emptyVerified,
     overpass: async () => [],
@@ -80,8 +79,8 @@ test("nearby chat results are sorted by distance across sources", async () => {
   const result = await searchAllSources(
     { place: "Nice", category: null, clientLocation: null, clientCountry: null },
     deps({
-      supabase: async () => [org({ id: "catalog-far", name: "Far catalog help", distance: "3 mi" })],
-      overpass: async () => [org({ id: "osm-near", name: "Near OSM help", distance: "0.2 mi" })],
+      supabase: async () => [org({ id: "catalog-far", name: "Far catalog help", lat: 43.735, distance: "1 ft" })],
+      overpass: async () => [org({ id: "osm-near", name: "Near OSM help", lat: 43.711, distance: "8 mi" })],
     }),
   );
   assert.deepEqual(result.organizations.map((item) => item.name), ["Near OSM help", "Far catalog help"]);
@@ -124,4 +123,67 @@ test("search is unavailable when every queried source fails", async () => {
   );
 
   assert.equal(result.providerFailed, true);
+});
+
+test("a nearby request and a city alias use the map center and selected radius", async () => {
+  const center = { lat: 60.1691, lng: 24.9325 };
+  const input = {
+    category: null, clientLocation: center, clientCountry: "Finland",
+    clientCountryCode: "FI", clientPlace: "Kamppi, Helsinki", radiusMeters: 5000,
+  };
+  const calls: Array<[number, number]> = [];
+  const sources = deps({
+    geocode: async (query) => query === "Helsinki" ? null : {
+      lat: 60.17, lng: 24.95, country: "Finland", countryCode: "FI", isCountry: false,
+      names: ["Helsinki", "Хельсинки"],
+    },
+    overpass: async (location, _, radius) => {
+      calls.push([location.lng, radius]);
+      return [];
+    },
+  });
+
+  for (const name of [null, "Helsinki", "Хельсинки"]) {
+    const result = await searchAllSources({ ...input, place: name }, sources);
+    assert.equal(result.radiusMeters, 5000);
+    assert.equal(result.providerFailed, false);
+  }
+  assert.deepEqual(calls, [[center.lng, 5000], [center.lng, 5000], [center.lng, 5000]]);
+});
+
+test("a different named city uses its own center and the map's Lite tier sequence", async () => {
+  const radii: number[] = [];
+  const result = await searchAllSources({
+    place: "Nice", category: null, clientLocation: { lat: 60.1691, lng: 24.9325 },
+    clientCountry: "Finland", clientPlace: "Helsinki", radiusMeters: 10000, liteMode: true,
+  }, deps({
+    overpass: async (location, _, radius) => {
+      assert.equal(location.lat, place.lat);
+      radii.push(radius);
+      return [];
+    },
+  }));
+  assert.deepEqual(radii, [10000, 25000, 50000]);
+  assert.equal(result.radiusMeters, 50000);
+  assert.deepEqual(result.organizations, []);
+});
+
+test("a timeout preserves the catalog result and a repeated search can recover", async () => {
+  const input = { place: "Nice", category: null, clientLocation: null, clientCountry: null };
+  let attempts = 0;
+  const sources = deps({
+    supabase: async () => [org({ id: "catalog", name: "Catalog result" })],
+    overpass: () => {
+      attempts += 1;
+      return attempts === 1 ? new Promise(() => {}) : Promise.resolve([
+        org({ id: "osm-1", name: "OSM result", lat: 43.711 }),
+      ]);
+    },
+  });
+  const first = await searchAllSources(input, sources, { timeoutMs: 15 });
+  assert.equal(first.providerFailed, false);
+  assert.deepEqual(first.organizations.map(({ id }) => id), ["catalog"]);
+
+  const second = await searchAllSources(input, sources, { timeoutMs: 100 });
+  assert.deepEqual(second.organizations.map(({ id }) => id), ["catalog", "osm-1"]);
 });

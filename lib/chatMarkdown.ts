@@ -45,7 +45,8 @@ export function parseInline(text: string): InlineNode[] {
       nodes.push({ type: "bold", value: cleanText(match[1]) });
     } else {
       const label = cleanText(match[2] ?? "");
-      const href = safeHttpUrl(match[3] ?? "");
+      const destination = match[3] ?? "";
+      const href = /^tel:\+?\d{3,20}$/.test(destination) ? destination : safeHttpUrl(destination);
       // Unsafe URL: keep the visible label as plain text, drop the link.
       nodes.push(
         href ? { type: "link", value: label, href } : { type: "text", value: label },

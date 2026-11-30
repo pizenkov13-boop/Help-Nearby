@@ -64,7 +64,7 @@ globalThis.fetch = async (input, init) => {
     }
     if (activeCase?.id === "place-not-resolved") return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify([{
-      lat: "48.8566",
+      lat: activeCase?.id === "full-source-outage" ? "49.8566" : "48.8566",
       lon: "2.3522",
       type: "city",
       address: { city: "Fixture City" },
@@ -80,7 +80,7 @@ globalThis.fetch = async (input, init) => {
     return new Response(JSON.stringify({ features: [] }), { status: 200, headers: { "content-type": "application/json" } });
   }
   if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
-    if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
+    if (activeCase?.id === "full-source-outage") return new Response("unavailable", { status: 503 });
     const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
     if (activeCase?.id === "generic-help-helsinki-does-not-become-medical-only" && url.includes("verified=eq.true")) {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
@@ -147,7 +147,7 @@ globalThis.fetch = async (input, init) => {
     });
   }
   if (url.includes("overpass") || url.includes("/api/interpreter")) {
-    if (activeCase?.id === "partial-provider-outage") return new Response("unavailable", { status: 503 });
+    if (activeCase?.id === "full-source-outage") return new Response("unavailable", { status: 503 });
     return new Response(JSON.stringify({ elements: [] }), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -192,8 +192,6 @@ for (let index = 0; index < cases.length; index += 1) {
     item.kind === "no-results" ? /\d+\s*(km|км|公里|كم)/i.test(message) :
     item.kind === "clarify" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     item.kind === "safety" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
-    item.kind === "expanded" ? message.toLowerCase().includes("within 8 km of paris") && message.toLowerCase().includes(item.contains.toLowerCase()) && message.includes("Paris Expanded Food Fixture") :
-    item.kind === "expanded-empty" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
     message.toLowerCase().includes(item.contains.toLowerCase());
   const excludesOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
   const extraFixtureOkay = !item.alsoContains || message.toLowerCase().includes(item.alsoContains.toLowerCase());
@@ -202,7 +200,7 @@ for (let index = 0; index < cases.length; index += 1) {
     JSON.stringify(lastAiUserMessages) === JSON.stringify(expectedAiUserMessages);
   const geocodeFallbackOkay = item.id !== "food-en-south-butovo-geocode-city-fallback" ||
     (lastGeocodeQueries.includes("South Butovo, Moscow") && lastGeocodeQueries.includes("Moscow"));
-  const responseLanguageOkay = item.id !== "english-input-russian-ui" || message.includes("phone:");
+  const responseLanguageOkay = item.id !== "english-input-russian-ui" || message.includes("Nearby help in Moscow");
   const statusOkay = response.status === 200;
   const okay = kindOkay && extraFixtureOkay && excludesOkay && fakeDataOkay && aiContextOkay && geocodeFallbackOkay && responseLanguageOkay && statusOkay;
   rows.push({
@@ -248,7 +246,7 @@ const providerError = await handleChatRequest(new Request("http://localhost/api/
 const providerBody = await providerError.json() as { message?: string; error?: string };
 rows.push({
   id: "keyword-fallback-ai-unavailable",
-  status: providerError.status === 200 && Boolean(providerBody.message?.includes("within 8 km or even within 15 km of Paris")) ? "PASS" : "FAIL",
+  status: providerError.status === 200 && Boolean(providerBody.message?.includes("40.0 km")) ? "PASS" : "FAIL",
   details: "status=" + providerError.status + " reply=" + (providerBody.message ?? providerBody.error ?? "").slice(0, 80),
 });
 aiUnavailable = false;

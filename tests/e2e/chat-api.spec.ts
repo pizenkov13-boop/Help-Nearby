@@ -24,14 +24,14 @@ test.describe("Chat API with the AI provider disabled", () => {
     expect(body.message).not.toContain("+70000000000");
   });
 
-  test("provider failure is reported as unavailable, not as no results", async ({ request }) => {
+  test("the server can search without an AI key", async ({ request }) => {
     const response = await request.post("/api/chat", {
       data: {
         language: "en",
         messages: [{ role: "user", content: "Find food in Paris" }],
       },
     });
-    expect(response.status()).toBe(503);
-    expect((await response.json()).error).toContain("temporarily");
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).message).toEqual(expect.any(String));
   });
 });

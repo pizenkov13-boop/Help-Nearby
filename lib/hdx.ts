@@ -64,13 +64,14 @@ async function hdxGet<T>(action: string, params: Record<string, string>): Promis
   }
 }
 
-async function fetchHdxGroups(): Promise<HdxGroup[]> {
+async function fetchHdxGroups(strict: boolean): Promise<HdxGroup[]> {
   if (groupListCache) return groupListCache;
 
   const groups = await hdxGet<HdxGroup[]>("group_list", {
     all_fields: "true",
   });
   // A failed or empty answer must not stick for the life of the server instance: retry on the next call.
+  if (!groups && strict) throw new Error("HDX groups unavailable");
   if (!groups || groups.length === 0) return [];
   groupListCache = groups;
   return groupListCache;
@@ -80,8 +81,9 @@ async function fetchHdxGroups(): Promise<HdxGroup[]> {
 export async function resolveHdxGroupName(
   country: string,
   countryCode?: string | null,
+  strict = false,
 ): Promise<string | null> {
-  const groups = await fetchHdxGroups();
+  const groups = await fetchHdxGroups(strict);
   const normalizedCountry = country.trim().toLowerCase();
 
   const byTitle = groups.find(
@@ -156,8 +158,9 @@ function mapHdxOrg(
 export async function fetchHdxOrganizationsForCountry(
   country: string,
   countryCode?: string | null,
+  strict = false,
 ): Promise<Organization[]> {
-  const groupName = await resolveHdxGroupName(country, countryCode);
+  const groupName = await resolveHdxGroupName(country, countryCode, strict);
   if (!groupName) {
     console.warn(`[hdx] No HDX group for country: ${country}`);
     return [];
@@ -173,6 +176,7 @@ export async function fetchHdxOrganizationsForCountry(
       start,
     });
 
+    if (!search && strict && orgMap.size === 0) throw new Error("HDX search unavailable");
     const results = search?.results ?? [];
     if (results.length === 0) break;
 

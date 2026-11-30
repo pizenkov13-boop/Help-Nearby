@@ -17,7 +17,7 @@ function Inline({ nodes }: { nodes: InlineNode[] }) {
             <a
               key={i}
               href={node.href}
-              target="_blank"
+              target={node.href.startsWith("tel:") ? undefined : "_blank"}
               rel="noopener noreferrer"
               className="text-blue-600 underline break-words hover:text-blue-500 dark:text-blue-400"
             >

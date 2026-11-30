@@ -231,6 +231,7 @@ export async function nominatimSearchDetailed(
   country: string | null;
   countryCode: string | null;
   isCountry: boolean;
+  names?: string[];
 } | null> {
   if (!query.trim()) return null;
   await waitForNominatimSlot();
@@ -241,6 +242,7 @@ export async function nominatimSearchDetailed(
   url.searchParams.set("limit", "1");
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("accept-language", "en");
+  url.searchParams.set("namedetails", "1");
 
   const response = await fetch(url.toString(), {
     headers: { "User-Agent": "HelpNearby/1.0 (help-nearby.app)" },
@@ -251,6 +253,8 @@ export async function nominatimSearchDetailed(
   const data = (await response.json()) as {
     lat: string;
     lon: string;
+    name?: string;
+    namedetails?: Record<string, string>;
     addresstype?: string;
     address?: { country?: string; country_code?: string };
   }[];
@@ -267,6 +271,7 @@ export async function nominatimSearchDetailed(
     country: first.address?.country ?? null,
     countryCode: first.address?.country_code?.toUpperCase() ?? null,
     isCountry: first.addresstype === "country",
+    names: [first.name ?? "", ...Object.values(first.namedetails ?? {})].filter(Boolean),
   };
 }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { setChatContext } from "@/lib/chatClientContext";
+
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -134,7 +136,7 @@ export function HomePage() {
   );
   const [liteMapVisible, setLiteMapVisible] = useState(false);
   // Label of the place the device position points to (set by reverse geocoding the search position).
-  const [geoLabel, setGeoLabel] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [geoLabel, setGeoLabel] = useState<{ lat: number; lng: number; label: string; country: string; countryCode: string | null } | null>(null);
   const shouldScrollRef = useRef(false);
   const findTriggeredRef = useRef(false);
   const searchRunIdRef = useRef(0);
@@ -242,7 +244,7 @@ export function HomePage() {
           if (!found) return;
           cacheDetectedCountry(found.country, found.countryCode);
           if (found.place && runId === searchRunIdRef.current) {
-            setGeoLabel({ lat: location.lat, lng: location.lng, label: found.place });
+            setGeoLabel({ lat: location.lat, lng: location.lng, label: found.place, country: found.country, countryCode: found.countryCode });
           }
         });
         const geo = await Promise.race([
@@ -377,10 +379,22 @@ export function HomePage() {
   const geoLabelMatches =
     geoLabel !== null &&
     userLocation !== null &&
-    Math.abs(geoLabel.lat - userLocation.lat) < 0.05 &&
-    Math.abs(geoLabel.lng - userLocation.lng) < 0.05;
+    geoLabel.lat === userLocation.lat && geoLabel.lng === userLocation.lng;
   const placeLabel =
     searchPlace?.name ?? (geoLabelMatches ? geoLabel!.label : t("currentLocationLabel"));
+
+  useEffect(() => {
+    const geo = geoLabelMatches ? geoLabel : null;
+    setChatContext(mapExpanded && userLocation ? {
+      location: { lat: userLocation.lat, lng: userLocation.lng },
+      place: geo?.label ?? searchPlace?.name ?? null,
+      country: geo?.country ?? searchPlace?.country ?? null,
+      countryCode: geo?.countryCode ?? searchPlace?.countryCode ?? null,
+      radiusMeters: searchRadiusMeters,
+      liteMode: liteModeActive,
+    } : null);
+    return () => setChatContext(null);
+  }, [mapExpanded, userLocation, searchPlace, geoLabelMatches, geoLabel, searchRadiusMeters, liteModeActive]);
   // A coarse fix (Wi-Fi / IP based) can be hundreds of km off; say so.
   const approximateKm =
     !searchPlace && userLocation?.accuracy != null && userLocation.accuracy > 20_000
@@ -557,6 +571,7 @@ export function HomePage() {
       setPlaceError(null);
       setPlaceSearching(false);
       setSearchPlace(place);
+      setSearchRadiusMeters(null);
       setFilters((prev) => ({ ...prev, searchQuery: "" }));
       setSelected(null);
       // Force the area-change effect to search even if this area was searched before.

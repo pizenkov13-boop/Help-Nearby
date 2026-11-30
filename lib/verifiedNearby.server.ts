@@ -281,6 +281,7 @@ export async function fetchVerifiedCountryDirectory(
   country: string,
   countryCode?: string | null,
   timeoutMs = 5500,
+  strict = false,
 ): Promise<{
   hdx: Organization[];
   gdho: Organization[];
@@ -289,30 +290,32 @@ export async function fetchVerifiedCountryDirectory(
   const stored = await readStoredCountryOrgs(country, countryCode);
   if (stored) return stored;
 
+  const failure = strict ? null : [] as Organization[];
   const [hdx, gdho, reliefweb] = await Promise.all([
     fetchWithSourceTimeout(
       "HDX",
-      () => fetchHdxOrganizationsForCountry(country, countryCode),
-      [] as Organization[],
+      () => fetchHdxOrganizationsForCountry(country, countryCode, strict),
+      failure,
       timeoutMs,
     ),
     fetchWithSourceTimeout(
       "GDHO",
-      () => fetchGdhoOrganizationsForCountry(country),
-      [] as Organization[],
+      () => fetchGdhoOrganizationsForCountry(country, strict),
+      failure,
       timeoutMs,
     ),
     skipsReliefWeb(country, countryCode)
-      ? Promise.resolve([] as Organization[])
+      ? Promise.resolve(failure)
       : fetchWithSourceTimeout(
           "ReliefWeb",
-          () => fetchReliefWebOrganizationsForCountry(country, countryCode),
-          [] as Organization[],
+          () => fetchReliefWebOrganizationsForCountry(country, countryCode, strict),
+          failure,
           timeoutMs,
         ),
   ]);
 
-  return { hdx, gdho, reliefweb };
+  if (hdx === null && gdho === null && reliefweb === null) throw new Error("Verified directories unavailable");
+  return { hdx: hdx ?? [], gdho: gdho ?? [], reliefweb: reliefweb ?? [] };
 }
 
 /** Per-source cap for the fast country-level list shown before geocoding. */

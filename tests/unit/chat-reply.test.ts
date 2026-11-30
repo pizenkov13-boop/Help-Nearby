@@ -28,15 +28,14 @@ test("reply contains only organization facts passed from search", () => {
   assert.doesNotMatch(reply, /Fake Clinic|555-0100|system prompt/);
 });
 
-test("missing phone and hours are labeled as missing, never filled from the query", () => {
+test("missing phone and hours are omitted, never filled from the query", () => {
   const reply = renderSafeChatReply({
     query: "What is Fake Clinic's phone number and opening hours in Helsinki?",
     intent: { category: "medical", place: "Helsinki", openNow: false },
     organizations: [{ ...stored[0]!, name: "Directory Clinic", phone: "", hours: "" }],
     language: "en",
   });
-  assert.match(reply, /phone: not listed/);
-  assert.match(reply, /hours: not listed/);
+  assert.doesNotMatch(reply, /phone:|hours:/);
   assert.doesNotMatch(reply, /Fake Clinic|555/);
 });
 
@@ -135,25 +134,20 @@ test("intent parser preserves a user-named district and city in district-first o
   );
 });
 
-test("empty expanded search states both radii and suggests a larger city or map", () => {
+test("empty search states the checked map radius", () => {
   const reply = renderSafeChatReply({
     query: "Find food in Prokopyevsk",
     intent: { category: "food", place: "Prokopyevsk", openNow: false },
     organizations: [],
     language: "en",
     outcome: {
-      status: "expanded-empty",
+      status: "resolved",
       placeNotResolved: "Place unresolved",
       searchUnavailable: "Search unavailable",
-      noResultsInRadius: "No results in {radius} km.",
-      noResultsAfterExpandedSearch: "No organizations within {radius} km or even within {expandedRadius} km of {place}. Try a nearby larger city or search on the site map.",
-      nearestInExpandedRadius: "Nearest within expanded radius: {distance}",
-      radiusKm: 8,
-      expandedRadiusKm: 15,
-      place: "Prokopyevsk",
+      checkedRadius: "40 km",
     },
   });
-  assert.match(reply, /within 8 km or even within 15 km of Prokopyevsk/);
-  assert.match(reply, /nearby larger city or search on the site map/);
+  assert.match(reply, /40 km/);
+
   assert.doesNotMatch(reply, /widened the search/);
 });

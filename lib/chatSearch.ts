@@ -1,24 +1,15 @@
 import { mergeOrganizations } from "@/lib/mergeOrganizations";
-import { isConfidentlyOpen } from "@/lib/confidentOpenStatus";
-import { RADIUS_TIERS_STANDARD } from "@/lib/smartRadius";
+import { limitOsmOrganizations } from "@/lib/osmRelevance";
+import { filterOrganizations } from "@/lib/filterOrganizations";
+import { validateOrganizationForNearby } from "@/lib/organizationCoordinates";
+import { distanceMiles } from "@/lib/geo";
+import { getMaxRadiusMeters, getRadiusTiers, getTierIndex, runSmartRadiusSearch } from "@/lib/smartRadius";
 import type { Category, Organization, UserLocation } from "@/lib/types";
-
-/** Pure (no server-only imports) so it can be unit-tested with injected sources. */
 
 export type SourceLabel = "Supabase" | "OSM" | "HDX" | "GDHO" | "ReliefWeb";
 
-const SOURCE_RANK: Record<SourceLabel, number> = {
-  Supabase: 0,
-  OSM: 1,
-  HDX: 2,
-  GDHO: 2,
-  ReliefWeb: 2,
-};
-
 export const CHAT_SEARCH_TIMEOUT_MS = 6000;
-export const CHAT_SEARCH_MAX_RESULTS = 10;
-export const CHAT_OVERPASS_RADIUS_METERS = 8000;
-export const CHAT_EXPANDED_RADIUS_METERS = RADIUS_TIERS_STANDARD[1]!;
+export const CHAT_SEARCH_MAX_RESULTS = 5;
 
 export interface GeocodedPlace {
   lat: number;
@@ -27,16 +18,13 @@ export interface GeocodedPlace {
   countryCode: string | null;
   /** True when the query itself is a country (no point searching OSM around its centroid). */
   isCountry: boolean;
+  names?: string[];
 }
 
 export interface ChatSearchDeps {
   geocode(place: string): Promise<GeocodedPlace | null>;
-  reverse(
-    location: UserLocation,
-  ): Promise<{ country: string; countryCode: string | null } | null>;
   supabase(args: {
     country: string | null;
-    city: string | null;
     category: Category | null;
     location: UserLocation | null;
     radiusMeters: number;
@@ -59,9 +47,14 @@ export interface ChatSearchInput {
   openNow?: boolean;
   clientLocation: UserLocation | null;
   clientCountry: string | null;
+  clientCountryCode?: string | null;
+  clientPlace?: string | null;
+  radiusMeters?: number | null;
+  liteMode?: boolean;
 }
 
 export interface ChatSearchOrg {
+  id: string;
   name: string;
   address: string;
   hours: string;
@@ -75,8 +68,6 @@ export interface ChatSearchOrg {
   distance: string;
   /** OCHA entries are country-level: exact office address is not confirmed. */
   countryLevel: boolean;
-  /** Set when the entry only came from the page's own results (origin not tracked). */
-  fromPage?: boolean;
 }
 
 export interface ChatSearchResult {
@@ -89,188 +80,154 @@ export interface ChatSearchResult {
   placeStatus: "resolved" | "unresolved" | "error" | "not-needed";
   radiusMeters: number;
   providerFailed: boolean;
-  expandedFromRadiusMeters: number | null;
-  emptyExpandedFromRadiusMeters: number | null;
+  countryCode: string | null;
 }
 
-async function settle<T>(
-  promise: Promise<T>,
-  fallback: T,
-  timeoutMs: number,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<T>((resolve) => {
-        timer = setTimeout(() => resolve(fallback), timeoutMs);
-      }),
-    ]);
-  } catch {
-    return fallback;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-function distanceValue(distance: string): number {
-  const match = distance.match(/^([\d.]+)\s*(mi|ft)?/i);
-  if (!match) return 9999;
-  const value = Number(match[1]);
-  return match[2]?.toLowerCase() === "ft" ? value / 5280 : value;
+function placeMatchesMap(place: string, mapPlace?: string | null, country?: string | null): boolean {
+  const normalize = (value: string) => value.trim().normalize("NFC").toLocaleLowerCase();
+  const target = normalize(place);
+  if (country && target === normalize(country)) return false;
+  return Boolean(mapPlace && (
+    normalize(mapPlace) === target ||
+    mapPlace.split(",").slice(0, 2).some((part) => normalize(part) === target)
+  ));
 }
 
 export async function searchAllSources(
   input: ChatSearchInput,
   deps: ChatSearchDeps,
-  options: {
-    timeoutMs?: number;
-    geocodeTimeoutMs?: number;
-    limit?: number;
-    radiusMeters?: number;
-    resolvedPlace?: GeocodedPlace;
-  } = {},
+  options: { timeoutMs?: number; geocodeTimeoutMs?: number; limit?: number } = {},
 ): Promise<ChatSearchResult> {
   const timeoutMs = options.timeoutMs ?? CHAT_SEARCH_TIMEOUT_MS;
-  const geocodeTimeoutMs = options.geocodeTimeoutMs ?? timeoutMs;
-  const limit = options.limit ?? CHAT_SEARCH_MAX_RESULTS;
+  const liteMode = input.liteMode ?? false;
+  const tiers = getRadiusTiers(liteMode);
   const counts = { supabase: 0, osm: 0, hdx: 0, gdho: 0, reliefweb: 0 };
-  const radiusMeters = options.radiusMeters ?? CHAT_OVERPASS_RADIUS_METERS;
+  const directlyMatchesMap = Boolean(input.clientLocation &&
+    (!input.place || placeMatchesMap(input.place, input.clientPlace, input.clientCountry)));
+  const geocode = input.place && !directlyMatchesMap
+    ? await settleWithStatus(() => deps.geocode(input.place!), null, options.geocodeTimeoutMs ?? timeoutMs)
+    : { value: null, failed: false };
+  const place = geocode.value;
+  const matchesMap = directlyMatchesMap || Boolean(input.clientLocation && !place?.isCountry && place?.names?.some((name) =>
+      placeMatchesMap(name, input.clientPlace, input.clientCountry)) &&
+    (!input.clientCountryCode || !place.countryCode || input.clientCountryCode.toUpperCase() === place.countryCode.toUpperCase()));
+  const location = matchesMap ? input.clientLocation : place?.isCountry ? null : place;
+  const country = matchesMap ? input.clientCountry ?? place?.country ?? null : place?.country ?? null;
+  const countryCode = matchesMap ? input.clientCountryCode ?? place?.countryCode ?? null : place?.countryCode ?? null;
+  const fixedRadius = matchesMap && tiers.includes(input.radiusMeters ?? 0) ? input.radiusMeters! : null;
+  const result: ChatSearchResult = {
+    organizations: [], counts, place, country, countryCode,
+    searched: Boolean(input.place || location),
+    placeStatus: location || place ? "resolved" : geocode.failed ? "error" : input.place ? "unresolved" : "not-needed",
+    radiusMeters: fixedRadius ?? tiers[0]!,
+    providerFailed: geocode.failed,
+  };
+  if (!location && !place?.isCountry) return result;
 
-  // 1. Resolve the place to coordinates + country (client coordinates are the fallback).
-  let place: GeocodedPlace | null = options.resolvedPlace ?? null;
-  let location: UserLocation | null = null;
-  let country: string | null = null;
-  let countryCode: string | null = null;
-  let geocodeFailed = false;
+  const emptyVerified = { hdx: [] as Organization[], gdho: [] as Organization[], reliefweb: [] as Organization[] };
+  const started = Date.now();
+  const remaining = () => Math.max(1, timeoutMs - (Date.now() - started));
+  const catalogPromise = settleWithStatus(() => deps.supabase({
+    country, category: input.category, location, radiusMeters: fixedRadius ?? getMaxRadiusMeters(liteMode),
+  }), [] as Organization[], remaining());
+  const verifiedPromise = country
+    ? settleWithStatus(() => deps.verified(country, countryCode), emptyVerified, remaining())
+    : Promise.resolve({ value: emptyVerified, failed: true });
 
-  if (input.place && !place) {
-    const geocodeResult = await settleWithStatus(deps.geocode(input.place), null, geocodeTimeoutMs);
-    place = geocodeResult.value;
-    geocodeFailed = geocodeResult.failed;
-  }
-  if (place) {
-    location = { lat: place.lat, lng: place.lng };
-    country = place.country;
-    countryCode = place.countryCode;
-  } else if (input.clientLocation) {
-    location = input.clientLocation;
-  }
-
-  if (!country && !input.place && input.clientCountry) {
-    country = input.clientCountry;
-  }
-  if (!country && location) {
-    const reverse = await settle(deps.reverse(location), null, timeoutMs);
-    if (reverse) {
-      country = reverse.country;
-      countryCode = reverse.countryCode;
+  let osm: Organization[] = [];
+  let osmResponded = false;
+  const sources = new Map<string, SourceLabel>();
+  let latestRadius = result.radiusMeters;
+  const fetchAtRadius = async (radiusMeters: number) => {
+    const overpassPromise = location && (radiusMeters === result.radiusMeters || remaining() > 1)
+      ? settleWithStatus(() => deps.overpass(location, input.category, radiusMeters), [] as Organization[], remaining())
+      : Promise.resolve({ value: [] as Organization[], failed: true });
+    const [catalog, overpass, directory] = await Promise.all([catalogPromise, overpassPromise, verifiedPromise]);
+    if (!overpass.failed) {
+      osmResponded = true;
+      osm = overpass.value;
     }
-  }
+    if (!overpass.failed || (!location || !catalog.failed)) latestRadius = radiusMeters;
+    const nearby = (entries: Organization[]) => location
+      ? entries.flatMap((org) => {
+        const validated = validateOrganizationForNearby(org, location, radiusMeters);
+        return validated ? [validated] : [];
+      })
+      : entries;
 
-  const searched = Boolean(input.place || location || country);
-  if (!searched) {
-    return { organizations: [], counts, place, country, searched, placeStatus: input.place ? (geocodeFailed ? "error" : "unresolved") : "not-needed", radiusMeters, providerFailed: geocodeFailed, expandedFromRadiusMeters: null, emptyExpandedFromRadiusMeters: null };
-  }
+    const batches = [
+      ["Supabase", "supabase", nearby(catalog.value)],
+      ["OSM", "osm", nearby(osm)],
+      ["ReliefWeb", "reliefweb", nearby(directory.value.reliefweb)],
+      ["HDX", "hdx", nearby(directory.value.hdx)],
+      ["GDHO", "gdho", nearby(directory.value.gdho)],
+    ] as const;
+    sources.clear();
+    for (const [source, key, entries] of batches) {
+      counts[key] = entries.length;
+      for (const org of entries) if (!sources.has(org.id)) sources.set(org.id, source);
+    }
 
-  // 2. Query every source in parallel; each fails independently.
-  const city = !country ? input.place : null;
-  const emptyVerified = { hdx: [], gdho: [], reliefweb: [] };
-
-  const [supabaseResult, verifiedResult, overpassResult] = await Promise.all([
-    settleWithStatus(deps.supabase({ country, city, category: input.category, location, radiusMeters }), [] as Organization[], timeoutMs),
-    country
-      ? settleWithStatus(deps.verified(country, countryCode), emptyVerified, timeoutMs)
-      : Promise.resolve({ value: emptyVerified, failed: false }),
-    location && !place?.isCountry
-      ? settleWithStatus(deps.overpass(location, input.category, radiusMeters), [] as Organization[], timeoutMs)
-      : Promise.resolve({ value: [] as Organization[], failed: false }),
-  ]);
-  const supabase = supabaseResult.value;
-  const verified = verifiedResult.value;
-  const overpass = overpassResult.value;
-  const queriedSourceFailures = [supabaseResult.failed];
-  if (country) queriedSourceFailures.push(verifiedResult.failed);
-  if (location && !place?.isCountry) queriedSourceFailures.push(overpassResult.failed);
-  const allQueriedSourcesFailed = queriedSourceFailures.length > 0 && queriedSourceFailures.every(Boolean);
-  const providerFailed = geocodeFailed || allQueriedSourcesFailed;
-
-  // Pharmacies are only relevant when the user asked for medical help.
-  const osm =
-    input.category === "medical"
-      ? overpass
-      : overpass.filter((org) => !/\bpharmacy\b/i.test(org.description));
-
-  const matchesCategory = (org: Organization) =>
-    !input.category ||
-    org.categories?.includes(input.category) ||
-    org.category === input.category;
-  const matchingSupabase = supabase.filter(matchesCategory);
-  const matchingOsm = osm.filter(matchesCategory);
-  const matchingVerified = {
-    hdx: verified.hdx.filter(matchesCategory),
-    gdho: verified.gdho.filter(matchesCategory),
-    reliefweb: verified.reliefweb.filter(matchesCategory),
+    // A country directory with no local points cannot establish that a city search succeeded.
+    result.providerFailed = catalog.failed && !osmResponded &&
+      (location ? counts.hdx + counts.gdho + counts.reliefweb === 0 : directory.failed);
+    return filterOrganizations(mergeOrganizations(
+      batches[0][2],
+      batches.slice(1).flatMap(([, , entries]) => entries),
+    ), { category: "all", openNow: false, searchQuery: "" });
   };
 
-  counts.supabase = matchingSupabase.length;
-  counts.osm = matchingOsm.length;
-  counts.hdx = matchingVerified.hdx.length;
-  counts.gdho = matchingVerified.gdho.length;
-  counts.reliefweb = matchingVerified.reliefweb.length;
-
-  // 3. Merge (Supabase wins duplicates, then OSM, then OCHA), tag sources, cap at `limit`.
-  const labels = new Map<Organization, SourceLabel>();
-  for (const org of matchingSupabase) labels.set(org, "Supabase");
-  for (const org of matchingOsm) labels.set(org, "OSM");
-  for (const org of matchingVerified.hdx) labels.set(org, "HDX");
-  for (const org of matchingVerified.gdho) labels.set(org, "GDHO");
-  for (const org of matchingVerified.reliefweb) labels.set(org, "ReliefWeb");
-
-  const merged = mergeOrganizations(matchingSupabase, [
-    ...matchingOsm,
-    ...matchingVerified.reliefweb,
-    ...matchingVerified.hdx,
-    ...matchingVerified.gdho,
-  ]);
-
-  const ranked = merged
-    .map((org) => ({ org, source: labels.get(org) ?? ("Supabase" as SourceLabel) }))
-    .filter(({ org }) => (!input.openNow || isConfidentlyOpen(org)) && (!location || distanceValue(org.distance) <= radiusMeters / 1609.344))
-    .sort((a, b) => {
-      const byDistance = distanceValue(a.org.distance) - distanceValue(b.org.distance);
-      if (byDistance !== 0) return byDistance;
-      return SOURCE_RANK[a.source] - SOURCE_RANK[b.source];
-    })
-    .slice(0, limit);
-
-  const organizations = ranked.map(({ org, source }) => ({
-    name: org.name,
-    address: org.address,
-    hours: org.hoursRaw,
-    category: org.category,
-    city: org.city,
-    country: org.country,
-    phone: org.phone,
-    website: org.website,
-    verified: org.verified,
-    source,
-    distance: location ? org.distance : "",
-    countryLevel: SOURCE_RANK[source] === 2,
+  const found = location
+    ? (await runSmartRadiusSearch(fetchAtRadius, {
+      liteMode,
+      startTierIndex: getTierIndex(result.radiusMeters, liteMode),
+      autoExpand: fixedRadius === null,
+    })).organizations
+    : await fetchAtRadius(result.radiusMeters);
+  const filtered = limitOsmOrganizations(filterOrganizations(found, {
+    category: input.category ?? "all",
+    openNow: input.openNow ?? false,
+    searchQuery: "",
   }));
-
-  return { organizations, counts, place, country, searched, placeStatus: place ? "resolved" : input.place ? (geocodeFailed ? "error" : "unresolved") : "not-needed", radiusMeters, providerFailed, expandedFromRadiusMeters: null, emptyExpandedFromRadiusMeters: null };
+  if (location) {
+    const distance = (org: Organization) => distanceMiles(location.lat, location.lng, org.lat, org.lng);
+    filtered.sort((a, b) => distance(a) - distance(b));
+  }
+  result.radiusMeters = latestRadius;
+  result.organizations = filtered.slice(0, options.limit ?? CHAT_SEARCH_MAX_RESULTS).map((org) => {
+    const source = sources.get(org.id) ?? "Supabase";
+    return {
+      id: org.id,
+      name: org.name,
+      address: org.address,
+      hours: org.hoursRaw,
+      category: org.category,
+      city: org.city,
+      country: org.country,
+      phone: org.phone,
+      website: org.website,
+      verified: org.verified,
+      source,
+      distance: location ? org.distance : "",
+      countryLevel: !location && source !== "Supabase" && source !== "OSM",
+    };
+  });
+  return result;
 }
 
-async function settleWithStatus<T>(promise: Promise<T>, fallback: T, timeoutMs: number): Promise<{ value: T; failed: boolean }> {
+async function settleWithStatus<T>(
+  fetcher: () => Promise<T>,
+  fallback: T,
+  timeoutMs: number,
+): Promise<{ value: T; failed: boolean }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
   try {
-    const value = await Promise.race([
-      promise,
-      new Promise<T>((resolve) => { timer = setTimeout(() => { timedOut = true; resolve(fallback); }, timeoutMs); }),
+    return await Promise.race([
+      Promise.resolve().then(fetcher).then((value) => ({ value, failed: false })),
+      new Promise<{ value: T; failed: boolean }>((resolve) => {
+        timer = setTimeout(() => resolve({ value: fallback, failed: true }), timeoutMs);
+      }),
     ]);
-    return { value, failed: timedOut };
   } catch {
     return { value: fallback, failed: true };
   } finally {

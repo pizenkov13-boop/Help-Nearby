@@ -145,8 +145,10 @@ function buildCountryFilter(
 async function reliefWebListSources(
   country: string,
   countryCode?: string | null,
+  strict = false,
 ): Promise<ReliefWebSourceItem[]> {
   const appname = getReliefWebAppName();
+  if (!appname && strict) throw new Error("ReliefWeb is not configured");
   if (!appname) {
     console.warn("[reliefweb] RELIEFWEB_APPNAME is not set; skipping ReliefWeb");
     return [];
@@ -184,6 +186,7 @@ async function reliefWebListSources(
       });
 
       if (!response.ok) {
+        if (strict && collected.length === 0) throw new Error("ReliefWeb unavailable");
         console.warn(`[reliefweb] sources HTTP ${response.status}`);
         break;
       }
@@ -196,6 +199,7 @@ async function reliefWebListSources(
       if (batch.length === 0 || collected.length >= total) break;
     } catch (error) {
       console.error("[reliefweb] sources fetch failed:", error);
+      if (strict && collected.length === 0) throw error;
       break;
     }
   }
@@ -209,8 +213,9 @@ async function reliefWebListSources(
 export async function fetchReliefWebOrganizationsForCountry(
   country: string,
   countryCode?: string | null,
+  strict = false,
 ): Promise<Organization[]> {
-  const items = await reliefWebListSources(country, countryCode);
+  const items = await reliefWebListSources(country, countryCode, strict);
   const organizations: Organization[] = [];
   const seen = new Set<string>();
 

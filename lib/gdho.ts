@@ -129,6 +129,7 @@ async function loadGdhoCsv(): Promise<string | null> {
  */
 export async function fetchGdhoOrganizationsForCountry(
   country: string,
+  strict = false,
 ): Promise<Organization[]> {
   const cacheKey = country.trim().toLowerCase();
   const cached = gdhoCache.get(cacheKey);
@@ -136,6 +137,7 @@ export async function fetchGdhoOrganizationsForCountry(
 
   try {
     const text = await loadGdhoCsv();
+    if (!text && strict) throw new Error("GDHO unavailable");
     if (!text) return [];
 
     const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
@@ -216,6 +218,7 @@ export async function fetchGdhoOrganizationsForCountry(
     return organizations;
   } catch (error) {
     console.error("[gdho] fetch failed:", error);
+    if (strict) throw error;
     return [];
   }
 }

@@ -207,6 +207,7 @@ export function OrganizationCard({
   if (!phone) {
     return (
       <article
+        data-organization-id={org.id}
         className={cn(
           "group w-full max-w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-800/60",
           selected && "border-blue-500/50 ring-1 ring-blue-500/30",
@@ -255,6 +256,7 @@ export function OrganizationCard({
 
   return (
     <article
+      data-organization-id={org.id}
       className={cn(
         "org-card group w-full max-w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-800/60",
         selected && "border-blue-500/50 ring-1 ring-blue-500/30",
