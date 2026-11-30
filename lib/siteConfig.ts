@@ -56,8 +56,8 @@ export const siteConfig = {
   operatorName: text(process.env.NEXT_PUBLIC_OPERATOR_NAME, ""),
   /** NEXT_PUBLIC_INSTAGRAM — Instagram handle or URL of the operator (copy mode only). */
   instagram: text(process.env.NEXT_PUBLIC_INSTAGRAM, ""),
-  /** The assistant is always on for the main site; a copy has it only with its own AI key (set by next.config.mjs). */
-  chatEnabled: !isCopy || process.env.NEXT_PUBLIC_CHAT_ENABLED === "true",
+  /** The AI assistant is available only on the main Help Nearby site. */
+  chatEnabled: !isCopy,
   /** NEXT_PUBLIC_SITE_NAME — shown in page metadata and the PWA manifest. */
   name: text(process.env.NEXT_PUBLIC_SITE_NAME, "Help Nearby"),
   /** NEXT_PUBLIC_SITE_URL — canonical origin of this deployment (no trailing slash). */

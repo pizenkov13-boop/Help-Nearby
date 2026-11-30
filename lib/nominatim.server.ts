@@ -246,7 +246,7 @@ export async function nominatimSearchDetailed(
     headers: { "User-Agent": "HelpNearby/1.0 (help-nearby.app)" },
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!response.ok) return null;
+  if (!response.ok) throw new Error(`Nominatim geocoding failed (${response.status})`);
 
   const data = (await response.json()) as {
     lat: string;

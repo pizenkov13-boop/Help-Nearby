@@ -5,6 +5,7 @@ import { CONTACT_EMAIL } from "@/lib/contactEmail";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { PRIVACY_COPY_EN_RU, type PrivacyCopy } from "@/lib/i18n/privacyCopy";
 import { PRIVACY_COPY_OTHER } from "@/lib/i18n/privacyCopyOther";
+import { PRIVACY_CHAT_DISCLOSURE } from "@/lib/i18n/privacyChatDisclosure";
 import type { LanguageCode } from "@/lib/types";
 
 /** The privacy text exists in every interface language the site has. */
@@ -13,7 +14,7 @@ export const PRIVACY_COPY: Record<LanguageCode, PrivacyCopy> = {
   ...PRIVACY_COPY_OTHER,
 };
 
-export function PrivacyContent() {
+export function PrivacyContent({ chatUnavailable = false }: { chatUnavailable?: boolean }) {
   const { language } = useLanguage();
   const copy = PRIVACY_COPY[language] ?? PRIVACY_COPY.en;
 
@@ -55,6 +56,9 @@ export function PrivacyContent() {
                   {section.items.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
+                {index === 2 && !chatUnavailable ? (
+                  <li data-testid="privacy-chat-disclosure">{PRIVACY_CHAT_DISCLOSURE[language]}</li>
+                ) : null}
                 </ul>
               )}
             </div>

@@ -1,6 +1,7 @@
 import { test, expect } from "./fixtures";
 import { LANGUAGES } from "@/lib/i18n/translations";
 import { PRIVACY_COPY } from "@/components/pages/PrivacyContent";
+import { PRIVACY_CHAT_DISCLOSURE } from "@/lib/i18n/privacyChatDisclosure";
 import { mockNearbyApi, preferFullMode } from "./helpers";
 
 const THIRD_PARTIES = [
@@ -8,7 +9,6 @@ const THIRD_PARTIES = [
   "Nominatim",
   "Overpass",
   "OSRM",
-  "api.aitunnel.ru",
   "Supabase",
 ];
 
@@ -46,6 +46,8 @@ test.describe("Privacy page", () => {
     await expect(content).toContainText("No tracking cookies");
     await expect(content).toContainText("not saved in our database");
     for (const name of THIRD_PARTIES) await expect(content).toContainText(name);
+    await expect(content.getByTestId("privacy-chat-disclosure")).toContainText(PRIVACY_CHAT_DISCLOSURE.en);
+    await expect(content).not.toContainText("api.aitunnel.ru");
     await expect(content).toContainText("Review:");
     await expect(content).toContainText("Add an organization:");
   });
@@ -82,6 +84,7 @@ test.describe("Privacy page", () => {
       const content = page.getByTestId("privacy-page");
 
       await expect(content).toContainText(PRIVACY_COPY[code].sections[0]!.title);
+      await expect(content.getByTestId("privacy-chat-disclosure")).toContainText(PRIVACY_CHAT_DISCLOSURE[code]);
       await expect(content).toContainText("Vercel Web Analytics");
       await expect(content).toContainText(NO_COOKIES[code]!);
       await expect(content).toContainText(AGGREGATED[code]!);
@@ -96,6 +99,7 @@ test.describe("Privacy page", () => {
         "mailto:hello@help-nearby.org",
       );
       for (const name of THIRD_PARTIES) await expect(content).toContainText(name);
+      await expect(content).not.toContainText("api.aitunnel.ru");
       if (code !== "en") {
         await expect(content).not.toContainText("Vercel Web Analytics (requests go to our own domain");
       }

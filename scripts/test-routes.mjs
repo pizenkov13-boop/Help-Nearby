@@ -54,7 +54,7 @@ for (const path of ["/reviews", "/submit"]) {
   }
 }
 
-for (const path of ["/api/reviews", "/api/submit", "/api/chat"]) {
+for (const path of ["/api/reviews", "/api/submit"]) {
   try {
     const res = await fetch(`${baseUrl.replace(/\/$/, "")}${path}`, { method: "POST" });
     if (res.status !== 410) { failed++; console.error(`FAIL ${path} status=${res.status}`); }
@@ -63,6 +63,22 @@ for (const path of ["/api/reviews", "/api/submit", "/api/chat"]) {
     failed++;
     console.error(`FAIL ${path}`, err instanceof Error ? err.message : err);
   }
+}
+
+try {
+  const chatUrl = baseUrl.replace(/\/$/, "") + "/api/chat";
+  const res = await fetch(chatUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (res.status !== 400) {
+    failed++;
+    console.error("FAIL /api/chat expected 400 for an empty request body, got " + res.status);
+  } else console.log("OK  /api/chat validates requests");
+} catch (err) {
+  failed++;
+  console.error("FAIL /api/chat", err instanceof Error ? err.message : err);
 }
 
 if (failed > 0) {

@@ -4,7 +4,6 @@ import {
   type ChatSearchDeps,
   type GeocodedPlace,
 } from "@/lib/chatSearch";
-import { buildSystemPrompt } from "@/lib/chatPrompt.server";
 import type { Organization } from "@/lib/types";
 import { MOCK_NEARBY_ORGS } from "./helpers";
 
@@ -76,11 +75,12 @@ test.describe("AI chat server-side search", () => {
     // Pharmacies are excluded unless the user asked for medical help.
     expect(result.organizations.some((o) => o.name.includes("Pharmacie"))).toBe(false);
 
-    const prompt = buildSystemPrompt(result.organizations, "France", result.searched);
-    expect(prompt).toContain("CRF Nice Aide alimentaire");
-    expect(prompt).toContain("source: Help Nearby directory");
-    expect(prompt).not.toMatch(/source: Supabase/);
-    expect(prompt).toContain("source: OpenStreetMap");
+    expect(result.organizations[0]).toMatchObject({
+      name: "CRF Nice Aide alimentaire",
+      address: base.address,
+      hours: base.hoursRaw,
+      phone: "+33400000000",
+    });
   });
 
   test("country with only OCHA results (Sudan): flagged as country-level directory", async () => {
@@ -111,8 +111,7 @@ test.describe("AI chat server-side search", () => {
     expect(result.organizations.map((o) => o.source).sort()).toEqual(["GDHO", "HDX"]);
     expect(result.organizations.every((o) => o.countryLevel)).toBe(true);
 
-    const prompt = buildSystemPrompt(result.organizations, "Sudan", true);
-    expect(prompt).toContain("country-level directory, exact office address not confirmed");
+    expect(result.organizations.every((org) => org.countryLevel)).toBe(true);
   });
 
   test("place with no results anywhere: empty list and plain no-results guidance", async () => {
@@ -123,10 +122,7 @@ test.describe("AI chat server-side search", () => {
     expect(result.organizations).toEqual([]);
     expect(result.searched).toBe(true);
 
-    const prompt = buildSystemPrompt([], "", result.searched);
-    expect(prompt).toContain("(no results from any source)");
-    expect(prompt).toContain("try a larger area");
-    expect(prompt).toContain("Emergency mode");
+    expect(result.organizations).toEqual([]);
   });
 
   test("a failing or slow source does not break the others", async () => {
@@ -157,5 +153,35 @@ test.describe("AI chat server-side search", () => {
       deps({ geocode: async () => nice, supabase: async () => many }),
     );
     expect(result.organizations).toHaveLength(10);
+  });
+
+  test("the category filter is enforced against every source", async () => {
+    const result = await searchAllSources(
+      { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
+      deps({
+        geocode: async () => nice,
+        supabase: async () => [org({ id: "wrong-db", category: "shelter", categories: ["shelter"], name: "Wrong shelter" })],
+        overpass: async () => [org({ id: "wrong-osm", category: "clothing", categories: ["clothing"], name: "Wrong clothing" })],
+        verified: async () => ({
+          hdx: [org({ id: "wrong-hdx", category: "medical", categories: ["medical"], name: "Wrong clinic" })],
+          gdho: [],
+          reliefweb: [],
+        }),
+      }),
+    );
+    expect(result.organizations).toEqual([]);
+  });
+
+  test("open-now includes only organizations with confidently verified current hours", async () => {
+    const open = org({ id: "always-open", name: "Always Open", hoursRaw: "24/7", distance: "0.1 mi" });
+    const unknown = org({ id: "hours-unknown", name: "Unknown Hours", hoursRaw: "", distance: "0.2 mi" });
+    const result = await searchAllSources(
+      { place: "Nice", category: "food", openNow: true, clientLocation: null, clientCountry: null },
+      deps({
+        geocode: async () => nice,
+        supabase: async () => [open, unknown],
+      }),
+    );
+    expect(result.organizations.map((entry) => entry.name)).toEqual(["Always Open"]);
   });
 });

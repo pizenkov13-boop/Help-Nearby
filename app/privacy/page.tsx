@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { CopyPrivacyContent } from "@/components/pages/CopyPrivacyContent";
 import { PrivacyContent } from "@/components/pages/PrivacyContent";
 import { metaTranslator } from "@/lib/i18n/pageMeta";
 import { absoluteUrl } from "@/lib/seo";
 import { siteConfig } from "@/lib/siteConfig";
+import { isChatAvailableForRequest } from "@/lib/featureFlags.server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await metaTranslator();
@@ -16,6 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function PrivacyPage() {
-  return siteConfig.isCopy ? <CopyPrivacyContent /> : <PrivacyContent />;
+export default async function PrivacyPage() {
+  const requestHeaders = await headers();
+  const request = new Request("http://localhost/privacy", { headers: requestHeaders });
+  const chatUnavailable = !isChatAvailableForRequest(request);
+  return siteConfig.isCopy ? (
+    <CopyPrivacyContent />
+  ) : (
+    <PrivacyContent chatUnavailable={chatUnavailable} />
+  );
 }

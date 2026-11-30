@@ -1,0 +1,69 @@
+import type { Category } from "@/lib/types";
+import { detectOpenNow } from "@/lib/chatReply";
+
+export interface ParsedChatIntent {
+  category: Category | null;
+  place: string | null;
+  openNow: boolean;
+}
+
+const validCategories = new Set(["food", "shelter", "medical", "clothing", "volunteer"]);
+
+function normalizedTokens(value: string): string[] {
+  return value
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function placeWasMentioned(query: string, place: string): boolean {
+  const normalizedQuery = query.toLowerCase().normalize("NFC");
+  const normalizedPlace = place.toLowerCase().normalize("NFC");
+  if (normalizedQuery.includes(normalizedPlace)) return true;
+  const queryTokens = normalizedTokens(query);
+  const placeTokens = normalizedTokens(place);
+  return placeTokens.length > 0 && placeTokens.every((placeToken) => {
+    return queryTokens.some((queryToken) => {
+      if (queryToken === placeToken) return true;
+      if (Math.min(queryToken.length, placeToken.length) < 4) return false;
+      const sameStem =
+        queryToken.length > 4 &&
+        placeToken.length > 4 &&
+        queryToken.slice(0, -1) === placeToken.slice(0, -1);
+      return queryToken.startsWith(placeToken) || placeToken.startsWith(queryToken) || sameStem;
+    });
+  });
+}
+
+/** Parse the extractor response and reject any location it did not literally ground in the user text. */
+export function parseChatIntent(raw: string, query: string): ParsedChatIntent | null {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end < start) return null;
+  try {
+    const parsed = JSON.parse(raw.slice(start, end + 1)) as {
+      category?: unknown;
+      place?: unknown;
+      open_now?: unknown;
+    };
+    const category =
+      typeof parsed.category === "string" &&
+      validCategories.has(parsed.category.toLowerCase())
+        ? (parsed.category.toLowerCase() as Category)
+        : null;
+    const candidate =
+      typeof parsed.place === "string" && parsed.place.trim().length >= 2
+        ? parsed.place.trim()
+        : null;
+    const place = candidate && placeWasMentioned(query, candidate) ? candidate : null;
+    return {
+      category,
+      place,
+      openNow: parsed.open_now === true || detectOpenNow(query),
+    };
+  } catch {
+    return null;
+  }
+}

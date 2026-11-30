@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Loader2, MessageCircle, Send, X } from "lucide-react";
 import { ChatMessageText } from "@/components/ChatMessageText";
-import { getChatContext } from "@/lib/chatClientContext";
 import { CHAT_OPEN_EVENT } from "@/lib/uiEvents";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
@@ -125,11 +124,7 @@ export function ChatWidget() {
       text,
     };
 
-    const history = messages
-      .filter((m) => m.id !== "welcome")
-      .map((m) => ({ role: m.role, content: m.text }));
-
-    const apiMessages = [...history, { role: "user" as const, content: text }];
+    const apiMessages = [{ role: "user" as const, content: text }];
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -142,7 +137,6 @@ export function ChatWidget() {
         body: JSON.stringify({
           messages: apiMessages,
           language,
-          context: getChatContext(),
         }),
       });
 

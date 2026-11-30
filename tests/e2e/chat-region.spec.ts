@@ -11,7 +11,7 @@ test.skip(process.env.E2E_CHAT_REGION !== "1", "needs the chat-region server (np
 
 const asXx = { "x-vercel-ip-country": "XX" };
 const asYy = { "x-vercel-ip-country": "YY" };
-const message = { messages: [{ role: "user", content: "hello" }], language: "en" };
+const message = { messages: [{ role: "user", content: "Find food in Paris" }], language: "en" };
 
 test.describe("chat and FORMS_DISABLED_COUNTRIES=XX", () => {
   test.describe.configure({ mode: "serial" });
@@ -24,7 +24,7 @@ test.describe("chat and FORMS_DISABLED_COUNTRIES=XX", () => {
       aiRequests += 1;
       req.resume();
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content: "stub answer" } }] }));
+      res.end(JSON.stringify({ choices: [{ message: { content: '{"category":"food","place":"Paris","open_now":false}' } }] }));
     });
     await new Promise<void>((resolve) => stub.listen(3299, "127.0.0.1", resolve));
   });
@@ -53,8 +53,8 @@ test.describe("chat and FORMS_DISABLED_COUNTRIES=XX", () => {
 
   test("the features endpoint reports the chat off for XX only, and reveals only booleans", async ({ request }) => {
     expect(await (await request.get("/api/features", { headers: asXx })).json()).toEqual({ chat: false, forms: false });
-    expect(await (await request.get("/api/features", { headers: asYy })).json()).toEqual({ chat: true, forms: true });
-    expect(await (await request.get("/api/features")).json()).toEqual({ chat: true, forms: true });
+    expect(await (await request.get("/api/features", { headers: asYy })).json()).toEqual({ chat: true, forms: false });
+    expect(await (await request.get("/api/features")).json()).toEqual({ chat: true, forms: false });
   });
 
   test("XX: the chat widget is not shown, on the home page and on a phone", async ({ page }) => {
@@ -73,5 +73,20 @@ test.describe("chat and FORMS_DISABLED_COUNTRIES=XX", () => {
     await page.setExtraHTTPHeaders(asYy);
     await page.goto("/");
     await expect(page.getByRole("button", { name: "AI Assistant" })).toBeVisible();
+  });
+
+  test("privacy page hides AI disclosure for XX and shows it for YY", async ({ page }) => {
+    const content = page.getByTestId("privacy-page");
+    await page.setExtraHTTPHeaders(asXx);
+    await page.goto("/privacy");
+    await expect(content).toBeVisible();
+    await expect(content.getByTestId("privacy-chat-disclosure")).toHaveCount(0);
+    await expect(content).not.toContainText(/AI assistant|third-party AI service/i);
+    await expect(content).not.toContainText("api.aitunnel.ru");
+
+    await page.setExtraHTTPHeaders(asYy);
+    await page.goto("/privacy");
+    await expect(content.getByTestId("privacy-chat-disclosure")).toContainText("third-party AI service");
+    await expect(content).not.toContainText("api.aitunnel.ru");
   });
 });

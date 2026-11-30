@@ -44,3 +44,13 @@ export function chatDisabledForRequest(request: Request): boolean {
 export function isChatEnabledOnServer(): boolean {
   return process.env.CHAT_ENABLED?.trim().toLowerCase() !== "false";
 }
+
+/** Whether this request can actually use chat, for request-specific privacy disclosures. */
+export function isChatAvailableForRequest(request: Request): boolean {
+  return (
+    !siteConfig.isCopy &&
+    siteConfig.chatEnabled &&
+    isChatEnabledOnServer() &&
+    !chatDisabledForRequest(request)
+  );
+}

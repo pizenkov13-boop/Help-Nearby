@@ -5,7 +5,6 @@ import { preferFullMode } from "./helpers";
 let lastChatRequest: {
   language?: string;
   messages?: { role: string; content: string }[];
-  context?: { organizations?: unknown[] };
 } | null = null;
 
 test.describe("Chat widget", () => {
@@ -26,21 +25,21 @@ test.describe("Chat widget", () => {
     });
   });
 
-  test("tells the user that message text goes to a third-party AI service", async ({ page }) => {
+  test("tells the user that messages go to a third-party AI service without exposing its domain", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "AI Assistant" }).click();
 
     const notice = page.getByTestId("chat-privacy-notice");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("third-party AI service");
-    await expect(notice).toContainText("api.aitunnel.ru");
+    await expect(notice).not.toContainText("api.aitunnel.ru");
   });
 
-  test("the privacy notice exists in every language and names the provider", () => {
+  test("the privacy notice exists in every language and does not expose the provider domain", () => {
     for (const { code } of LANGUAGES) {
       const text = translations[code].chatPrivacyNotice;
       expect(text?.length, code).toBeGreaterThan(20);
-      expect(text, code).toContain("api.aitunnel.ru");
+      expect(text, code).not.toContain("api.aitunnel.ru");
     }
   });
 
@@ -73,7 +72,7 @@ test.describe("Chat widget", () => {
     await expect(panel.getByText(/AI can make mistakes/i)).toBeVisible();
     expect(lastChatRequest?.language).toBe("en");
     expect(lastChatRequest?.messages?.at(-1)?.content).toBe("food in New York");
-    expect(Array.isArray(lastChatRequest?.context?.organizations)).toBe(true);
+    expect(lastChatRequest?.messages).toHaveLength(1);
 
     await panel.getByLabel("Close chat").click();
     await expect(panel).toBeHidden();

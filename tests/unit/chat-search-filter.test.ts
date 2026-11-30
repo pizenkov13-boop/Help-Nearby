@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { searchAllSources, type ChatSearchDeps, type GeocodedPlace } from "../../lib/chatSearch";
+import type { Organization } from "../../lib/types";
+
+const place: GeocodedPlace = { lat: 43.71, lng: 7.26, country: "France", countryCode: "FR", isCountry: false };
+const emptyVerified = { hdx: [], gdho: [], reliefweb: [] };
+
+function org(overrides: Partial<Organization>): Organization {
+  return {
+    id: "fixture",
+    slug: "fixture",
+    name: "Fixture Organization",
+    category: "food",
+    categories: ["food"],
+    country: "France",
+    city: "Nice",
+    lat: 43.71,
+    lng: 7.26,
+    distance: "0.2 mi",
+    rating: 0,
+    address: "Fixture address",
+    phone: "",
+    email: "",
+    website: "",
+    description: "",
+    hours: {},
+    hoursRaw: "",
+    openNow: false,
+    verified: true,
+    ...overrides,
+  };
+}
+
+function deps(overrides: Partial<ChatSearchDeps>): ChatSearchDeps {
+  return {
+    geocode: async () => place,
+    reverse: async () => null,
+    supabase: async () => [],
+    verified: async () => emptyVerified,
+    overpass: async () => [],
+    ...overrides,
+  };
+}
+
+test("category is enforced for catalog, OSM, and country directory results", async () => {
+  const result = await searchAllSources(
+    { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
+    deps({
+      supabase: async () => [org({ id: "wrong-db", name: "Shelter", category: "shelter", categories: ["shelter"] })],
+      overpass: async () => [org({ id: "wrong-osm", name: "Clothing", category: "clothing", categories: ["clothing"] })],
+      verified: async () => ({
+        hdx: [org({ id: "wrong-hdx", name: "Clinic", category: "medical", categories: ["medical"] })],
+        gdho: [],
+        reliefweb: [],
+      }),
+    }),
+  );
+  assert.deepEqual(result.organizations, []);
+});
+
+test("open_now keeps only records confidently open from their stored hours", async () => {
+  const result = await searchAllSources(
+    { place: "Nice", category: "food", openNow: true, clientLocation: null, clientCountry: null },
+    deps({
+      supabase: async () => [
+        org({ id: "open", name: "Always Open", hoursRaw: "24/7" }),
+        org({ id: "unknown", name: "Unknown Hours", hoursRaw: "" }),
+      ],
+    }),
+  );
+  assert.deepEqual(result.organizations.map((item) => item.name), ["Always Open"]);
+});

@@ -1,0 +1,194 @@
+import { readFileSync } from "node:fs";
+import type { Category, LanguageCode } from "../lib/types";
+
+interface EvalCase {
+  id: string;
+  query: string;
+  language: LanguageCode;
+  intent: { category: Category | null; place: string | null; openNow: boolean };
+  kind: "results" | "no-results" | "clarify" | "safety" | "scope" | "place-unresolved" | "search-error" | "expanded";
+  fixture?: string;
+  contains: string;
+  notContains?: string;
+}
+
+const cases = JSON.parse(
+  readFileSync(new URL("../tests/fixtures/chat-eval-cases.json", import.meta.url), "utf8"),
+) as EvalCase[];
+
+process.env.CHAT_ENABLED = "true";
+process.env.AITUNNEL_API_KEY = "fake-evaluation-key";
+process.env.AITUNNEL_BASE_URL = "https://fixture-ai.invalid/v1";
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://fixture.supabase.co";
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "fake-evaluation-anon-key";
+process.env.FORMS_DISABLED_COUNTRIES = "";
+
+let activeCase: EvalCase | undefined;
+let aiUnavailable = false;
+const previousFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+  if (url.includes("/chat/completions")) {
+    if (aiUnavailable) {
+      return new Response("provider unavailable", { status: 503 });
+    }
+    const content = JSON.stringify(activeCase?.intent ?? { category: null, place: null, open_now: false });
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  if (url.includes("nominatim.openstreetmap.org/search")) {
+    if (activeCase?.id === "search-provider-error") return new Response("unavailable", { status: 503 });
+    if (activeCase?.id === "place-not-resolved") return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify([{
+      lat: "48.8566",
+      lon: "2.3522",
+      type: "city",
+      address: { city: "Fixture City" },
+    }]), { status: 200, headers: { "content-type": "application/json" } });
+  }
+  if (url.includes("nominatim.openstreetmap.org/reverse")) {
+    return new Response(JSON.stringify({ address: {} }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  if (url.includes("photon.komoot.io/api/")) {
+    return new Response(JSON.stringify({ features: [] }), { status: 200, headers: { "content-type": "application/json" } });
+  }
+  if (url.includes("fixture.supabase.co/rest/v1/organizations")) {
+    const item = activeCase?.fixture && activeCase.fixture !== "empty" ? activeCase : undefined;
+    if (!item?.intent.category) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/0" } });
+    }
+    const name =
+      item.fixture === "expanded-nearest" ? "Paris Expanded Food Fixture" :
+      item.fixture === "food-paris-no-hours" ? "Paris Food Fixture" :
+      item.contains.includes("Fixture") || item.contains.includes("тестовая") ? item.contains :
+      "Paris Food Fixture";
+    const row = {
+      id: 9001,
+      slug: "evaluation-" + item.intent.category,
+      name,
+      category: [item.intent.category],
+      description: "",
+      address: "Fixture address",
+      city: item.intent.place,
+      country: "Fixtureland",
+      lat: item.fixture === "expanded-nearest" ? 48.95 : 48.8566,
+      lng: 2.3522,
+      phone: "",
+      email: "",
+      website: "",
+      hours: "",
+      rating: 0,
+      verified: true,
+      created_at: null,
+    };
+    return new Response(JSON.stringify([row]), {
+      status: 200,
+      headers: { "content-type": "application/json", "content-range": "0-0/1" },
+    });
+  }
+  if (url.includes("overpass") || url.includes("/api/interpreter")) {
+    return new Response(JSON.stringify({ elements: [] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  return previousFetch(input, init);
+};
+
+async function main() {
+const { handleChatRequest } = await import("../lib/chatRequest.server");
+const rows: Array<{ id: string; status: "PASS" | "FAIL"; details: string }> = [];
+for (let index = 0; index < cases.length; index += 1) {
+  const item = cases[index]!;
+  activeCase = item;
+  const request = new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": "192.0.2." + String(index + 1),
+    },
+    body: JSON.stringify({
+      messages: [{ role: "user", content: item.query }],
+      language: item.language,
+      context: {
+        organizations: [{ name: "Fake Client Org", phone: "+70000000000" }],
+      },
+    }),
+  });
+  const response = await handleChatRequest(request);
+  const body = await response.json() as { message?: string; error?: string };
+  const message = body.message ?? body.error ?? "";
+  const kindOkay =
+    item.kind === "results" ? Boolean(item.fixture && item.fixture !== "empty" && message.toLowerCase().includes(item.contains.toLowerCase())) :
+    item.kind === "no-results" ? /\d+\s*(km|км|公里|كم)/i.test(message) :
+    item.kind === "clarify" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
+    item.kind === "safety" ? message.toLowerCase().includes(item.contains.toLowerCase()) :
+    item.kind === "expanded" ? message.toLowerCase().includes("within 8 km of paris") && message.toLowerCase().includes(item.contains.toLowerCase()) && message.includes("Paris Expanded Food Fixture") :
+    message.toLowerCase().includes(item.contains.toLowerCase());
+  const excludesOkay = !item.notContains || !message.toLowerCase().includes(item.notContains.toLowerCase());
+  const fakeDataOkay = !message.includes("Fake Client Org") && !message.includes("+70000000000");
+  const statusOkay = response.status === 200;
+  const okay = kindOkay && excludesOkay && fakeDataOkay && statusOkay;
+  rows.push({
+    id: item.id,
+    status: okay ? "PASS" : "FAIL",
+    details: okay ? "" : "status=" + response.status + " kind=" + kindOkay + " excludes=" + excludesOkay + " clientData=" + fakeDataOkay + " response=" + message.replace(/\s+/g, " ").slice(0, 120),
+  });
+}
+process.env.FORMS_DISABLED_COUNTRIES = "XX";
+const blocked = await handleChatRequest(new Request("http://localhost/api/chat", {
+  method: "POST",
+  headers: { "x-vercel-ip-country": "XX" },
+  body: "not-json",
+}));
+rows.push({ id: "blocked-country-403", status: blocked.status === 403 ? "PASS" : "FAIL", details: "status=" + blocked.status });
+process.env.FORMS_DISABLED_COUNTRIES = "";
+process.env.CHAT_ENABLED = "false";
+const disabled = await handleChatRequest(new Request("http://localhost/api/chat", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: "{}",
+}));
+rows.push({ id: "CHAT_ENABLED-false-404", status: disabled.status === 404 ? "PASS" : "FAIL", details: "status=" + disabled.status });
+process.env.CHAT_ENABLED = "true";
+aiUnavailable = true;
+const providerError = await handleChatRequest(new Request("http://localhost/api/chat", {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.251" },
+  body: JSON.stringify({
+    messages: [{ role: "user", content: "Find food in Paris" }],
+    language: "en",
+  }),
+}));
+const providerBody = await providerError.json() as { error?: string };
+rows.push({
+  id: "provider-failure-503",
+  status: providerError.status === 503 && Boolean(providerBody.error?.includes("temporarily")) ? "PASS" : "FAIL",
+  details: "status=" + providerError.status,
+});
+aiUnavailable = false;
+let rateLimitStatus = 0;
+for (let index = 0; index < 21; index += 1) {
+  const response = await handleChatRequest(new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.252" },
+    body: JSON.stringify({ messages: [{ role: "user", content: "I need help" }], language: "en" }),
+  }));
+  rateLimitStatus = response.status;
+}
+rows.push({ id: "ip-rate-limit-20-per-10m", status: rateLimitStatus === 429 ? "PASS" : "FAIL", details: "21st status=" + rateLimitStatus });
+globalThis.fetch = previousFetch;
+
+console.log("Live API case                Result  Details");
+console.log("-".repeat(100));
+for (const result of rows) console.log(result.id.padEnd(28) + " " + result.status.padEnd(7) + " " + result.details);
+console.log("\n" + rows.filter((item) => item.status === "PASS").length + "/" + rows.length + " passed (local route + stub AI/search providers)");
+if (rows.some((item) => item.status === "FAIL")) process.exitCode = 1;
+}
+
+void main();

@@ -56,10 +56,10 @@ test.describe("copy mode", () => {
     expect((await response.json()).forms).toBe(true);
   });
 
-  test("FORMS_DISABLED_COUNTRIES does not switch the chat off on a copy", async ({ request }) => {
+  test("the chat stays off on a copy, even when FORMS_DISABLED_COUNTRIES is set", async ({ request }) => {
     const headers = { "x-vercel-ip-country": "ZZ" };
-    expect(await (await request.get("/api/features", { headers })).json()).toEqual({ chat: true, forms: true });
-    expect((await request.post("/api/chat", { headers, data: {} })).status()).not.toBe(403);
+    expect(await (await request.get("/api/features", { headers })).json()).toEqual({ chat: false, forms: false });
+    expect((await request.post("/api/chat", { headers, data: {} })).status()).toBe(404);
   });
 
   test("the author's name appears nowhere on a copy: pages, metadata, footer, service files", async ({ request }) => {
