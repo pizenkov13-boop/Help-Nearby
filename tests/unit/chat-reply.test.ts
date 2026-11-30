@@ -83,15 +83,15 @@ test("reply language follows the latest user message instead of the interface la
 test("intent parser rejects a place invented by the model and accepts a grounded city", () => {
   assert.deepEqual(
     parseChatIntent('{"category":"food","place":"Paris","open_now":false}', "Find food in Paris"),
-    { category: "food", place: "Paris", openNow: false },
+    { action: null, category: "food", place: "Paris", openNow: false },
   );
   assert.deepEqual(
     parseChatIntent('{"category":"food","place":"Moscow","open_now":false}', "Find food in Paris"),
-    { category: "food", place: null, openNow: false },
+    { action: null, category: "food", place: null, openNow: false },
   );
   assert.deepEqual(
     parseChatIntent('{"category":"food","place":"Москва","open_now":false}', "Найди еду в Москве"),
-    { category: "food", place: "Москва", openNow: false },
+    { action: null, category: "food", place: "Москва", openNow: false },
   );
   assert.equal(parseChatIntent("The answer is 555-0100", "Find food in Paris"), null);
 });
@@ -102,14 +102,14 @@ test("intent parser accepts an AI-normalized abbreviation only with quoted place
       '{"category":null,"place":"Los Angeles","place_evidence":"ЛА","open_now":false}',
       "помощь в ЛА",
     ),
-    { category: null, place: "Los Angeles", openNow: false },
+    { action: null, category: null, place: "Los Angeles", openNow: false },
   );
   assert.deepEqual(
     parseChatIntent(
       '{"category":null,"place":"Los Angeles","open_now":false}',
       "помощь в ЛА",
     ),
-    { category: null, place: null, openNow: false },
+    { action: null, category: null, place: null, openNow: false },
   );
 });
 
@@ -130,7 +130,7 @@ test("intent parser preserves a user-named district and city in district-first o
       '{"category":"food","place":"Южное Бутово, Москва","open_now":false}',
       "Хочу кушать, Москва, Южное Бутово",
     ),
-    { category: "food", place: "Южное Бутово, Москва", openNow: false },
+    { action: null, category: "food", place: "Южное Бутово, Москва", openNow: false },
   );
 });
 

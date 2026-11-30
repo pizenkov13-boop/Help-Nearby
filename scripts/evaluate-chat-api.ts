@@ -48,6 +48,7 @@ globalThis.fetch = async (input, init) => {
     }
     const content = JSON.stringify({
       ...(activeCase?.intent ?? { category: null, place: null, openNow: false }),
+      action: activeCase?.id === "model-guide" ? "guide" : null,
       place_evidence: activeCase?.placeEvidence ?? null,
       open_now: activeCase?.intent.openNow ?? false,
     });
@@ -249,7 +250,37 @@ rows.push({
   status: providerError.status === 200 && Boolean(providerBody.message?.includes("40.0 km")) ? "PASS" : "FAIL",
   details: "status=" + providerError.status + " reply=" + (providerBody.message ?? providerBody.error ?? "").slice(0, 80),
 });
+const { translations } = await import("../lib/i18n/translations");
+for (const [index, scenario] of [
+  { id: "model-guide", messages: ["Что умеет ваш сервис?"], expected: translations.ru.howItWorksStep1Description },
+  { id: "guide-without-ai", messages: ["как работает сайт"], expected: translations.ru.howItWorksStep3Description },
+  { id: "nearby-follows-city-without-ai", messages: ["Помощь рядом в Хельсинки", "А что рядом?"], expected: "Elielinaukion röntgen", fixture: "helsinki-mixed" },
+  { id: "nearby-without-place-asks-for-city", messages: ["А что рядом?"], expected: "В каком городе" },
+].entries()) {
+  aiUnavailable = scenario.id !== "model-guide";
+  activeCase = {
+    id: scenario.id,
+    query: scenario.messages.at(-1)!,
+    language: "ru",
+    intent: { category: null, place: null, openNow: false },
+    kind: "results",
+    contains: scenario.expected,
+    fixture: scenario.fixture,
+  };
+  const reply = await handleChatRequest(new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${index + 1}` },
+    body: JSON.stringify({ messages: scenario.messages.map((content) => ({ role: "user", content })) }),
+  }));
+  const { message } = await reply.json() as { message?: string };
+  rows.push({
+    id: scenario.id,
+    status: reply.ok && message?.includes(scenario.expected) ? "PASS" : "FAIL",
+    details: message?.slice(0, 120) ?? `status=${reply.status}`,
+  });
+}
 aiUnavailable = false;
+activeCase = undefined;
 let rateLimitStatus = 0;
 for (let index = 0; index < 21; index += 1) {
   const response = await handleChatRequest(new Request("http://localhost/api/chat", {

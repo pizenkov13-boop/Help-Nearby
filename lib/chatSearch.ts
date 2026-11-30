@@ -80,16 +80,22 @@ export interface ChatSearchResult {
   placeStatus: "resolved" | "unresolved" | "error" | "not-needed";
   radiusMeters: number;
   providerFailed: boolean;
+  incomplete: boolean;
   countryCode: string | null;
 }
 
 function placeMatchesMap(place: string, mapPlace?: string | null, country?: string | null): boolean {
   const normalize = (value: string) => value.trim().normalize("NFC").toLocaleLowerCase();
-  const target = normalize(place);
+  const withoutCountry = (value: string) => {
+    const parts = value.split(",").map(normalize);
+    if (parts.length > 1 && country && parts.at(-1) === normalize(country)) parts.pop();
+    return parts.join(", ");
+  };
+  const target = withoutCountry(place);
   if (country && target === normalize(country)) return false;
   return Boolean(mapPlace && (
-    normalize(mapPlace) === target ||
-    mapPlace.split(",").slice(0, 2).some((part) => normalize(part) === target)
+    withoutCountry(mapPlace) === target ||
+    withoutCountry(mapPlace).split(", ").slice(0, 2).includes(target)
   ));
 }
 
@@ -121,6 +127,7 @@ export async function searchAllSources(
     placeStatus: location || place ? "resolved" : geocode.failed ? "error" : input.place ? "unresolved" : "not-needed",
     radiusMeters: fixedRadius ?? tiers[0]!,
     providerFailed: geocode.failed,
+    incomplete: false,
   };
   if (!location && !place?.isCountry) return result;
 
@@ -130,7 +137,8 @@ export async function searchAllSources(
   const catalogPromise = settleWithStatus(() => deps.supabase({
     country, category: input.category, location, radiusMeters: fixedRadius ?? getMaxRadiusMeters(liteMode),
   }), [] as Organization[], remaining());
-  const verifiedPromise = country
+  // These directories have country-level records, so they cannot answer a nearby lookup.
+  const verifiedPromise = !location && country
     ? settleWithStatus(() => deps.verified(country, countryCode), emptyVerified, remaining())
     : Promise.resolve({ value: emptyVerified, failed: true });
 
@@ -148,6 +156,9 @@ export async function searchAllSources(
       osm = overpass.value;
     }
     if (!overpass.failed || (!location || !catalog.failed)) latestRadius = radiusMeters;
+    result.incomplete = location
+      ? catalog.failed || overpass.failed || overpass.value.some((org) => org.partialSource)
+      : catalog.failed || directory.failed;
     const nearby = (entries: Organization[]) => location
       ? entries.flatMap((org) => {
         const validated = validateOrganizationForNearby(org, location, radiusMeters);
@@ -169,12 +180,11 @@ export async function searchAllSources(
     }
 
     // A country directory with no local points cannot establish that a city search succeeded.
-    result.providerFailed = catalog.failed && !osmResponded &&
-      (location ? counts.hdx + counts.gdho + counts.reliefweb === 0 : directory.failed);
-    return filterOrganizations(mergeOrganizations(
+    result.providerFailed = catalog.failed && (location ? !osmResponded : directory.failed);
+    return limitOsmOrganizations(filterOrganizations(mergeOrganizations(
       batches[0][2],
       batches.slice(1).flatMap(([, , entries]) => entries),
-    ), { category: "all", openNow: false, searchQuery: "" });
+    ), { category: input.category ?? "all", openNow: input.openNow ?? false, searchQuery: "" }));
   };
 
   const found = location
@@ -184,17 +194,12 @@ export async function searchAllSources(
       autoExpand: fixedRadius === null,
     })).organizations
     : await fetchAtRadius(result.radiusMeters);
-  const filtered = limitOsmOrganizations(filterOrganizations(found, {
-    category: input.category ?? "all",
-    openNow: input.openNow ?? false,
-    searchQuery: "",
-  }));
   if (location) {
     const distance = (org: Organization) => distanceMiles(location.lat, location.lng, org.lat, org.lng);
-    filtered.sort((a, b) => distance(a) - distance(b));
+    found.sort((a, b) => distance(a) - distance(b));
   }
   result.radiusMeters = latestRadius;
-  result.organizations = filtered.slice(0, options.limit ?? CHAT_SEARCH_MAX_RESULTS).map((org) => {
+  result.organizations = found.slice(0, options.limit ?? CHAT_SEARCH_MAX_RESULTS).map((org) => {
     const source = sources.get(org.id) ?? "Supabase";
     return {
       id: org.id,

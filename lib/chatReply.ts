@@ -220,6 +220,7 @@ export function renderSafeChatReply(args: {
   intent: SafeReplyIntent;
   organizations: SafeReplyOrganization[];
   language: LanguageCode;
+  searchRequested?: boolean;
   searchFailed?: boolean;
   outcome?: {
     status: "unresolved" | "resolved";
@@ -227,6 +228,7 @@ export function renderSafeChatReply(args: {
     searchUnavailable: string;
     checkedRadius?: string;
     noResultsInRadius?: string;
+    incomplete?: string;
   };
 }): string {
   const { query, intent, organizations, language, searchFailed = false, outcome } = args;
@@ -246,15 +248,17 @@ export function renderSafeChatReply(args: {
     return [...parts, ...renderOrganizationLines(organizations, t, language)].join("\n");
   }
 
+  if (args.searchRequested && !intent.place) return t.askPlace;
   if (!isHelpTopic(query) && !intent.category && !intent.place) return t.onlyHelp;
   if (!intent.category && !intent.place) return t.askBoth;
   if (!intent.place) return t.askPlace;
   if (searchFailed) return outcome?.searchUnavailable ?? t.providerError;
   if (outcome?.status === "unresolved") return outcome.placeNotResolved;
   if (organizations.length === 0) {
-    if (!outcome?.checkedRadius) return t.none;
-    return outcome.noResultsInRadius?.replace("{radius}", outcome.checkedRadius) ??
-      `${t.none} (${outcome.checkedRadius})`;
+    const empty = outcome?.checkedRadius
+      ? outcome.noResultsInRadius?.replace("{radius}", outcome.checkedRadius) ?? `${t.none} (${outcome.checkedRadius})`
+      : t.none;
+    return outcome?.incomplete ? `${outcome.incomplete} ${empty}` : empty;
   }
 
   const intro = placeResultsIntro[language].replace("{place}", plainChatText(intent.place));

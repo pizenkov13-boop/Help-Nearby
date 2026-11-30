@@ -110,6 +110,7 @@ test("one failed source does not mark the whole search unavailable when another 
 
   assert.equal(result.placeStatus, "resolved");
   assert.equal(result.providerFailed, false);
+  assert.equal(result.incomplete, true);
 });
 
 test("search is unavailable when every queried source fails", async () => {
@@ -143,12 +144,32 @@ test("a nearby request and a city alias use the map center and selected radius",
     },
   });
 
-  for (const name of [null, "Helsinki", "Хельсинки"]) {
+  for (const name of [null, "Helsinki", "Helsinki, Finland", "Хельсинки"]) {
     const result = await searchAllSources({ ...input, place: name }, sources);
     assert.equal(result.radiusMeters, 5000);
     assert.equal(result.providerFailed, false);
   }
-  assert.deepEqual(calls, [[center.lng, 5000], [center.lng, 5000], [center.lng, 5000]]);
+  assert.deepEqual(calls, Array.from({ length: 4 }, () => [center.lng, 5000]));
+});
+
+test("a standalone category search widens past unrelated nearby results", async () => {
+  const radii: number[] = [];
+  const result = await searchAllSources(
+    { place: "Nice", category: "food", clientLocation: null, clientCountry: null },
+    deps({
+      overpass: async (_location, _category, radius) => {
+        radii.push(radius);
+        return [
+          ...Array.from({ length: 3 }, (_, index) => org({
+            id: `clinic-${index}`, name: `Clinic ${index}`, category: "medical", categories: ["medical"],
+          })),
+          ...(radius > 5000 ? [org({ id: "food", name: "Food pickup", lat: 43.78 })] : []),
+        ];
+      },
+    }),
+  );
+  assert.deepEqual(radii, [5000, 15000, 40000]);
+  assert.deepEqual(result.organizations.map(({ id }) => id), ["food"]);
 });
 
 test("a different named city uses its own center and the map's Lite tier sequence", async () => {

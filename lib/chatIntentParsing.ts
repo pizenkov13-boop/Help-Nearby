@@ -2,6 +2,7 @@ import type { Category } from "@/lib/types";
 import { detectOpenNow } from "@/lib/chatReply";
 
 export interface ParsedChatIntent {
+  action: "search" | "guide" | null;
   category: Category | null;
   place: string | null;
   openNow: boolean;
@@ -47,6 +48,7 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
   if (start < 0 || end < start) return null;
   try {
     const parsed = JSON.parse(raw.slice(start, end + 1)) as {
+      action?: unknown;
       category?: unknown;
       place?: unknown;
       place_evidence?: unknown;
@@ -70,6 +72,7 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
     const place = placeIsGrounded && !/^(?:me|us|nearby|меня|нас|мной|нами|рядом|поблизости)$/iu.test(candidate)
       ? candidate : null;
     return {
+      action: parsed.action === "search" || parsed.action === "guide" ? parsed.action : null,
       category,
       place,
       openNow: parsed.open_now === true || detectOpenNow(query),

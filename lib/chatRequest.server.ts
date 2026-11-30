@@ -42,22 +42,30 @@ function errorResponse(language: LanguageCode, status: number, message?: string)
 }
 
 function isFollowUp(query: string): boolean {
+  if (fallbackPlace([query])) return false;
+  if (isNearbyRequest(query)) return true;
   return /^(?:find|search|show)[.!?]?$/i.test(query) || /\b(?:what(?: is|'s) nearby|find it|then find|search for it|look it up|show me|go ahead|continue)\b/i.test(query) ||
     /\u043D\u0443\s+\u0442\u0430\u043A\s+\u0447\u0442\u043E|\u043D\u0443\s+\u0442\u0430\u043A\s+\u043D\u0430\u0439\u0434\u0438|\u0442\u043E\u0433\u0434\u0430\s+\u043D\u0430\u0439\u0434\u0438|\u043D\u0430\u0439\u0434\u0438|\u0438\u0449\u0438|\u0434\u0430\u0432\u0430\u0439/iu.test(query);
 }
 
+function asksHowToUseSite(query: string): boolean {
+  return /\bhow (?:does (?:the |this )?(?:site|website|app|map|search|filter) work|(?:do i |to )use (?:the |this )?(?:site|website|app|map|search|filters?))\b|как\s+(?:это\s+работает|(?:работает|пользоваться|использовать)\s+(?:этот\s+)?(?:сайт|приложени|карт|поиск|фильтр))/iu.test(query);
+}
+
 function fallbackPlace(messages: string[]): string | null {
   for (const message of [...messages].reverse()) {
-    const commaParts = message.split(",").map((part) => part.trim()).filter(Boolean);
-    if (commaParts.length > 1) {
-      const locationParts = commaParts.slice(1).map((part) => part.replace(/[.!?]+$/, "").trim());
-      const candidate = (locationParts.length === 2 ? locationParts.reverse() : locationParts).join(", ").trim();
-      if (candidate) return candidate;
-    }
     const englishPlace = message.match(/\b(?:in|near|around)\s+([^,.!?]+(?:,\s*[^.!?]+)?)\s*[.!?]*$/i);
     const russianPlacePattern = new RegExp(String.raw`(?:^|\s)(?:\u0432|\u043E\u043A\u043E\u043B\u043E|\u0440\u044F\u0434\u043E\u043C\s+\u0441\u043E?)\s+([^,.!?]+(?:,\s*[^.!?]+)?)\s*[.!?]*$`, "iu");
     const match = englishPlace ?? message.match(russianPlacePattern);
-    if (match?.[1] && !/^(?:me|us|меня|нас|мной|нами)$/iu.test(match[1].trim())) return match[1].trim();
+    if (match?.[1]) {
+      const place = match[1].trim();
+      if (!/^(?:me|us|меня|нас|мной|мною|нами|тебя)(?:\s*,.*)?$/iu.test(place)) return place;
+      continue;
+    }
+    const [request, ...locationParts] = message.split(",").map((part) => part.replace(/[.!?]+$/, "").trim());
+    if (request && locationParts.length && isHelpTopic(request) && !isNearbyRequest(request) && locationParts.every(Boolean)) {
+      return (locationParts.length === 2 ? locationParts.reverse() : locationParts).join(", ");
+    }
   }
   return null;
 }
@@ -66,7 +74,7 @@ function fallbackIntent(userMessages: string[]) {
   const query = userMessages.at(-1) ?? "";
   const context = isFollowUp(query) ? userMessages : [query];
   const searchText = context.join(" ");
-  const category = detectChatCategory(searchText);
+  const category = detectChatCategory(query) ?? detectChatCategory(searchText);
   return {
     category,
     place: category || isFollowUp(query) || isHelpTopic(query) ? fallbackPlace(context) : null,
@@ -135,51 +143,52 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   }
 
   const sensitive = classifySensitiveIntent(query);
+  let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
+  try {
+    extracted = await resolveSearchIntent(userMessages);
+  } catch {
+    // Search and site guidance can fall back to local interpretation.
+  }
+  if (!sensitive && (extracted?.action === "guide" || asksHowToUseSite(query))) {
+    const guide = translations[language];
+    return response({
+      message: [guide.howItWorksStep1Description, guide.howItWorksStep2Description, guide.howItWorksStep3Description].join(" "),
+    });
+  }
+
+  const nearby = isNearbyRequest(query);
+  const followUp = isFollowUp(query);
+  const fallback = fallbackIntent(userMessages);
+  const searchRequested = nearby || followUp || isHelpTopic(query) || extracted?.action === "search";
   let intent: {
     category: "food" | "shelter" | "medical" | "clothing" | "volunteer" | null;
     place: string | null;
     openNow: boolean;
   };
   if (sensitive) {
-    let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
-    try {
-      extracted = await resolveSearchIntent(userMessages);
-    } catch {
-      // The safety response remains available without the AI provider.
-    }
-    const fallback = fallbackIntent(userMessages);
     intent = {
       category: "medical",
-      place: extracted?.place ?? (isFollowUp(query) ? fallback.place : fallbackPlace([query])),
+      place: extracted?.place ?? (followUp ? fallback.place : fallbackPlace([query])),
       openNow: false,
     };
   } else {
-    let extracted: Awaited<ReturnType<typeof resolveSearchIntent>> = null;
-    try {
-      // Always ask the constrained extractor first, even when local keywords are unfamiliar.
-      extracted = await resolveSearchIntent(userMessages);
-    } catch {
-      // Local keyword extraction is the fallback if the provider is unavailable.
-    }
-    const fallback = fallbackIntent(userMessages);
-    const broadHelpWithoutCategory = !fallback.category &&
-      isGeneralHelpRequest((isFollowUp(query) ? userMessages : [query]).join(" "));
+    const broadHelpWithoutCategory = !detectChatCategory(query) && isGeneralHelpRequest(query);
+    const useActivePoint = nearby && map && !fallbackPlace([query]) && !extracted?.placeFromLatestMessage;
     intent = {
-      category: broadHelpWithoutCategory ? null : extracted?.category ?? fallback.category,
-      place: extracted?.place ?? fallback.place,
-      openNow: extracted?.openNow ?? fallback.openNow,
+      category: broadHelpWithoutCategory ? null : fallback.category ?? extracted?.category ?? null,
+      place: useActivePoint ? null : extracted?.place ?? fallback.place,
+      openNow: fallback.openNow || Boolean(extracted?.openNow),
     };
     // A short greeting or joke must not become a search because of a guessed category.
-    if (!isHelpTopic(query) && !isFollowUp(query) && !intent.place) {
+    if (!searchRequested && !intent.place) {
       intent = { category: null, place: null, openNow: false };
     }
   }
 
-  const activeMap = map && (intent.place || isNearbyRequest(query) || isFollowUp(query) || intent.category)
-    ? map : null;
+  const activeMap = map && (intent.place || searchRequested || intent.category) ? map : null;
   if (!intent.place && !activeMap) {
     return response({
-      message: renderSafeChatReply({ query, intent, organizations: [], language }),
+      message: renderSafeChatReply({ query, intent, organizations: [], language, searchRequested: nearby || followUp }),
     });
   }
 
@@ -213,6 +222,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
           placeNotResolved: translations[language].placeNotFound,
           searchUnavailable: translations[language].placeSearchFailed,
           noResultsInRadius: translations[language].chatNoResultsInRadius,
+          incomplete: result.incomplete ? translations[language].chatSearchIncomplete : undefined,
           checkedRadius: result.place?.isCountry ? "" : formatDistance(`${result.radiusMeters / 1609.344} mi`, unit, language),
         },
       }),

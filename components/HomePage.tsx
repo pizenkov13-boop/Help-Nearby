@@ -387,7 +387,7 @@ export function HomePage() {
     const geo = geoLabelMatches ? geoLabel : null;
     setChatContext(mapExpanded && userLocation ? {
       location: { lat: userLocation.lat, lng: userLocation.lng },
-      place: geo?.label ?? searchPlace?.name ?? null,
+      place: searchPlace?.name ?? geo?.label ?? null,
       country: geo?.country ?? searchPlace?.country ?? null,
       countryCode: geo?.countryCode ?? searchPlace?.countryCode ?? null,
       radiusMeters: searchRadiusMeters,

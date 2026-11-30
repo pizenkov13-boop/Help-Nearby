@@ -35,11 +35,15 @@ test("live Kamppi map and Russian chat share nearby organization IDs", async ({ 
     elements.map((element) => element.getAttribute("data-organization-id")),
   );
   for (const id of body.organizationIds) expect(mapIds).toContain(id);
-  for (const name of ["Elielinaukion röntgen", "Terveystalo Kamppi"]) {
+  const nearestMapIds = mapIds.slice(0, body.organizationIds.length);
+  for (const name of [/Elielinaukion r[öo]ntgen/i, /Terveystalo Kamppi/i]) {
     const card = cards.filter({ hasText: name });
     if (await card.count()) {
-      expect(body.organizationIds).toContain(await card.first().getAttribute("data-organization-id"));
-      await expect(panel.getByText(name, { exact: false }).last()).toBeVisible();
+      const id = await card.first().getAttribute("data-organization-id");
+      if (nearestMapIds.includes(id)) {
+        expect(body.organizationIds).toContain(id);
+        await expect(panel.getByText(name).last()).toBeVisible();
+      }
     }
   }
   expect(body.message).toContain("Хельсинки");

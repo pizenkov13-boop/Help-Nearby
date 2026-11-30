@@ -3,7 +3,7 @@ import { handleChatRequest } from "@/lib/chatRequest.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 40;
 
 export async function POST(request: Request) {
   try {

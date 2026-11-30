@@ -146,7 +146,7 @@ export function ChatWidget() {
           map: getChatContext(),
           language,
         }),
-        signal: AbortSignal.timeout(29000),
+        signal: AbortSignal.timeout(37000),
       });
 
       const responseText = await res.text();

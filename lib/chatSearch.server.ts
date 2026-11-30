@@ -20,6 +20,8 @@ import { fetchVerifiedCountryDirectory } from "@/lib/verifiedNearby.server";
 
 const GEOCODE_TIMEOUT_MS = 2500;
 const CHAT_GEOCODE_TIMEOUT_MS = 6500;
+// Overpass can take 10 s before the 9 s Nominatim fallback starts.
+const CHAT_SOURCE_TIMEOUT_MS = 21000;
 
 async function geocodePlace(place: string): Promise<GeocodedPlace | null> {
   const parts = place.split(",").map((part) => part.trim()).filter(Boolean);
@@ -106,7 +108,7 @@ export async function searchForChat(
   input: ChatSearchInput,
 ): Promise<ChatSearchResult> {
   const result = await searchAllSources(input, defaultDeps, {
-    timeoutMs: 15000,
+    timeoutMs: CHAT_SOURCE_TIMEOUT_MS,
     geocodeTimeoutMs: CHAT_GEOCODE_TIMEOUT_MS,
   });
   const { counts } = result;
