@@ -14,6 +14,8 @@ import { getMaxRadiusMeters, getRadiusTiers } from "@/lib/smartRadius";
 import { distanceMiles } from "@/lib/geo";
 import { withTimeout } from "@/lib/ttlCache";
 import type { Organization } from "@/lib/types";
+import { restrictedDataRegionForHeaders } from "@/lib/featureFlags.server";
+import { roundCoordinatesToHundredth } from "@/lib/privacyCoordinates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -127,6 +129,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "lat and lng are required" }, { status: 400 });
   }
 
+  const point = restrictedDataRegionForHeaders(request.headers)
+    ? roundCoordinatesToHundredth({ lat, lng })
+    : { lat, lng };
   const radius = getMaxRadiusMeters(false) || NEARBY_RADIUS_METERS;
   const radiusMiles = radius / 1609.34;
 
@@ -153,12 +158,12 @@ export async function GET(request: Request) {
     // The client asks for the first (smallest) radius tier first, then wider ones on demand.
     overpass_first_tier: await probe(async () => {
       const first = getRadiusTiers(false)[0]!;
-      const orgs = await fetchNearbyOverpassOrganizations(lat, lng, first);
+      const orgs = await fetchNearbyOverpassOrganizations(point.lat, point.lng, first);
       return { items: named(orgs), extra: { radius_km: Math.round(first / 1000) } };
     }, TIMEOUTS.overpass),
 
     overpass_nearby_all_categories: await probe(async () => {
-      const orgs = await fetchNearbyOverpassOrganizations(lat, lng, radius);
+      const orgs = await fetchNearbyOverpassOrganizations(point.lat, point.lng, radius);
       return { items: named(orgs), extra: { radius_km: Math.round(radius / 1000) } };
     }, TIMEOUTS.overpass),
 
@@ -178,7 +183,7 @@ export async function GET(request: Request) {
     ),
 
     geocode_reverse: await probe(async () => {
-      const result = await nominatimReverse(lat, lng);
+      const result = await nominatimReverse(point.lat, point.lng);
       return {
         items: result ? [{ name: result.country }] : [],
         extra: { country_code: result?.countryCode ?? "" },
@@ -195,7 +200,7 @@ export async function GET(request: Request) {
   const overpass_mirrors = await probeOverpassMirrors();
 
   return NextResponse.json(
-    { query: { lat, lng, country, countryCode, radius_m: radius }, sources, overpass_mirrors },
+    { query: { lat: point.lat, lng: point.lng, country, countryCode, radius_m: radius }, sources, overpass_mirrors },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

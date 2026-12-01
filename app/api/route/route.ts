@@ -1,6 +1,5 @@
-import { NextResponse } from "next/server";
 import { readJsonBody, toNumber } from "@/lib/apiBody.server";
-import { fetchSnappedWalkingRoute } from "@/lib/osrmRouting.server";
+import { routesDisabledForHeaders } from "@/lib/featureFlags.server";
 import type { RoutingMode } from "@/lib/routing";
 
 export const runtime = "nodejs";
@@ -12,6 +11,10 @@ function isRoutingMode(value: unknown): value is RoutingMode {
 
 /** Body: { fromLat, fromLng, toLat, toLng, mode? } with full precision; never put in the URL. */
 export async function POST(request: Request) {
+  if (routesDisabledForHeaders(request.headers)) {
+    return Response.json({ error: "Walking routes are unavailable." }, { status: 403 });
+  }
+
   const body = await readJsonBody(request);
   const fromLat = toNumber(body.fromLat);
   const fromLng = toNumber(body.fromLng);
@@ -27,30 +30,31 @@ export async function POST(request: Request) {
     Math.abs(fromLat) > 90 || Math.abs(toLat) > 90 ||
     Math.abs(fromLng) > 180 || Math.abs(toLng) > 180
   ) {
-    return NextResponse.json(
+    return Response.json(
       { error: "fromLat, fromLng, toLat, and toLng are required." },
       { status: 400 },
     );
   }
 
   if (mode !== "walking") {
-    return NextResponse.json(
+    return Response.json(
       { error: "Only walking routes are supported." },
       { status: 400 },
     );
   }
 
   try {
+    const { fetchSnappedWalkingRoute } = await import("@/lib/osrmRouting.server");
     const route = await fetchSnappedWalkingRoute(
       fromLat,
       fromLng,
       toLat,
       toLng,
     );
-    return NextResponse.json(route);
+    return Response.json(route);
   } catch (error) {
     console.error("[api/route]", error);
-    return NextResponse.json(
+    return Response.json(
       {
         error:
           error instanceof Error ? error.message : "Failed to fetch route.",

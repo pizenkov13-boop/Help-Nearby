@@ -9,17 +9,19 @@ export function AppProviders({
   children,
   initialLanguage,
   formsEnabled = true,
+  routesEnabled = true,
   sunnyCountry = false,
 }: {
   children: React.ReactNode;
   initialLanguage?: LanguageCode;
   formsEnabled?: boolean;
+  routesEnabled?: boolean;
   sunnyCountry?: boolean;
 }) {
   return (
     <>
       <AutoTheme sunnyCountry={sunnyCountry} />
-      <FormsAvailabilityProvider enabled={formsEnabled}>
+      <FormsAvailabilityProvider enabled={formsEnabled} routesEnabled={routesEnabled}>
         <LanguageProvider initialLanguage={initialLanguage}>{children}</LanguageProvider>
       </FormsAvailabilityProvider>
     </>

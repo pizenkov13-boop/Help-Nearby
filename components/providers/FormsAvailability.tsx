@@ -8,11 +8,20 @@ import { createContext, useContext, type ReactNode } from "react";
  * forms are absent from the very first HTML instead of disappearing after a request.
  */
 const FormsAvailabilityContext = createContext(true);
+const RoutesAvailabilityContext = createContext(true);
 
-export function FormsAvailabilityProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  return <FormsAvailabilityContext.Provider value={enabled}>{children}</FormsAvailabilityContext.Provider>;
+export function FormsAvailabilityProvider({ enabled, routesEnabled = true, children }: { enabled: boolean; routesEnabled?: boolean; children: ReactNode }) {
+  return (
+    <FormsAvailabilityContext.Provider value={enabled}>
+      <RoutesAvailabilityContext.Provider value={routesEnabled}>{children}</RoutesAvailabilityContext.Provider>
+    </FormsAvailabilityContext.Provider>
+  );
 }
 
 export function useFormsEnabled(): boolean {
   return useContext(FormsAvailabilityContext);
+}
+
+export function useRoutesEnabled(): boolean {
+  return useContext(RoutesAvailabilityContext);
 }

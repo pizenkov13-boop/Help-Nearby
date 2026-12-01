@@ -14,7 +14,7 @@ export const PRIVACY_COPY: Record<LanguageCode, PrivacyCopy> = {
   ...PRIVACY_COPY_OTHER,
 };
 
-export function PrivacyContent({ chatUnavailable = false }: { chatUnavailable?: boolean }) {
+export function PrivacyContent({ chatUnavailable = false, regionRestricted = false }: { chatUnavailable?: boolean; regionRestricted?: boolean }) {
   const { language } = useLanguage();
   const copy = PRIVACY_COPY[language] ?? PRIVACY_COPY.en;
 

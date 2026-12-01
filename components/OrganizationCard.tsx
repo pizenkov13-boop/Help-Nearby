@@ -11,6 +11,7 @@ import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { CATEGORY_CONFIG, CATEGORY_LABEL_KEY } from "@/lib/categories";
 import { formatDistance, useDistanceUnit } from "@/lib/distanceUnits";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useRoutesEnabled } from "@/components/providers/FormsAvailability";
 import { localizeCountry } from "@/lib/i18n/countries";
 import { recordImpactClick } from "@/lib/impact.client";
 import { openRoute } from "@/lib/orgActions";
@@ -60,6 +61,7 @@ export function OrganizationCard({
   addedLabel,
 }: OrganizationCardProps) {
   const { t, language } = useLanguage();
+  const routesEnabled = useRoutesEnabled();
   const unit = useDistanceUnit();
   const phone = useIsPhone();
   const cfg = CATEGORY_CONFIG[org.category];
@@ -235,7 +237,7 @@ export function OrganizationCard({
                 {t("callNow")}
               </a>
             )}
-            {!approximate && (
+            {!approximate && routesEnabled && (
               <button
                 type="button"
                 onClick={handleDirectionsClick}

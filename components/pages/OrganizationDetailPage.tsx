@@ -22,6 +22,7 @@ import {
 import { openRoute } from "@/lib/orgActions";
 import { isApproximateLocation } from "@/lib/organizationCoordinates";
 import { getOrganizationSource } from "@/lib/organizationSource";
+import { useRoutesEnabled } from "@/components/providers/FormsAvailability";
 import type { Organization } from "@/lib/types";
 import { useIsPhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,7 @@ function StarRating({ rating }: { rating: number }) {
 
 export function OrganizationDetailPage({ org }: OrganizationDetailPageProps) {
   const { t, language } = useLanguage();
+  const routesEnabled = useRoutesEnabled();
   // Desktop keeps the original look; the larger, higher-contrast styling is for phones only.
   const phone = useIsPhone();
   const unit = useDistanceUnit();
@@ -171,7 +173,7 @@ export function OrganizationDetailPage({ org }: OrganizationDetailPageProps) {
               {t("callNow")}
             </a>
           )}
-          {!isApproximateLocation(org) && (
+          {!isApproximateLocation(org) && routesEnabled && (
             <button
               type="button"
               onClick={() => openRoute(org)}

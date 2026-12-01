@@ -11,6 +11,7 @@ import { hasValidMapCoordinates } from "@/lib/mapCoordinates";
 import { rememberPosition } from "@/lib/userPosition";
 import { requestPosition } from "@/lib/locationRequest";
 import { postJson } from "@/lib/postJson";
+import { useRoutesEnabled } from "@/components/providers/FormsAvailability";
 import type { Organization, UserLocation } from "@/lib/types";
 import { EMERGENCY_OPEN_EVENT } from "@/lib/emergencyEvents";
 
@@ -19,6 +20,7 @@ type EmergencyState = "idle" | "locating" | "loading" | "ready" | "error";
 export function EmergencyHelp() {
   const { t, language } = useLanguage();
   const unit = useDistanceUnit();
+  const routesEnabled = useRoutesEnabled();
   const [open, setOpen] = useState(false);
   const [demo, setDemo] = useState(false);
 
@@ -265,7 +267,7 @@ export function EmergencyHelp() {
                                 {t("emergencyCall")}
                               </a>
                             )}
-                            {(demo || hasValidMapCoordinates(org)) && (
+                            {routesEnabled && (demo || hasValidMapCoordinates(org)) && (
                               <button
                                 type="button"
                                 onClick={() => { if (!demo) openRoute(org); }}

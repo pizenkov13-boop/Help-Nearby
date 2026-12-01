@@ -6,6 +6,7 @@ import { MapPin, Navigation, Phone, X } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { formatDistance, useDistanceUnit } from "@/lib/distanceUnits";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useRoutesEnabled } from "@/components/providers/FormsAvailability";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { recordImpactClick } from "@/lib/impact.client";
 import { ORG_SHEET_OPEN_EVENT, SHEET_CLOSE_EVENT, openRoute, restoreTrigger } from "@/lib/orgActions";
@@ -77,8 +78,9 @@ export function OrganizationSheet() {
   if (!org) return null;
 
   const hasPhone = Boolean(org.phone?.trim());
+  const routesEnabled = useRoutesEnabled();
   // Country-level entries have no real address, so there is nothing to route to.
-  const canRoute = !isApproximateLocation(org);
+  const canRoute = !isApproximateLocation(org) && routesEnabled;
   const source = getOrganizationSource(org);
   const osmSource = !source && !org.verified && isOverpassOrganization(org);
   const addedOn = formatAddedDate(org.createdAt, language);

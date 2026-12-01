@@ -5,6 +5,20 @@ export const CHAT_RATE_WINDOW_MS = 10 * 60 * 1000;
 
 const hits = new Map<string, number[]>();
 
+export function pruneExpiredChatRateLimitEntries(now = Date.now()): number {
+  let removed = 0;
+  for (const [key, times] of hits) {
+    const recent = times.filter((time) => now - time < CHAT_RATE_WINDOW_MS);
+    if (recent.length === 0) {
+      hits.delete(key);
+      removed += 1;
+    } else if (recent.length !== times.length) {
+      hits.set(key, recent);
+    }
+  }
+  return removed;
+}
+
 export function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   return (
@@ -16,9 +30,8 @@ export function getClientIp(request: Request): string {
 
 /** In-memory sliding window per IP (per server instance). Returns true when allowed. */
 export function consumeChatQuota(ip: string, now = Date.now()): boolean {
-  const recent = (hits.get(ip) ?? []).filter(
-    (t) => now - t < CHAT_RATE_WINDOW_MS,
-  );
+  pruneExpiredChatRateLimitEntries(now);
+  const recent = hits.get(ip) ?? [];
   if (recent.length >= CHAT_RATE_LIMIT) {
     hits.set(ip, recent);
     return false;
@@ -26,10 +39,5 @@ export function consumeChatQuota(ip: string, now = Date.now()): boolean {
   recent.push(now);
   hits.set(ip, recent);
 
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      if (times.every((t) => now - t >= CHAT_RATE_WINDOW_MS)) hits.delete(key);
-    }
-  }
   return true;
 }

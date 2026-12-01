@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { readJsonBody, toNumber } from "@/lib/apiBody.server";
 import { snapToNearestWalkingRoad } from "@/lib/osrmSnap";
+import { routesDisabledForHeaders } from "@/lib/featureFlags.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Body: { lat, lng }. */
 export async function POST(request: Request) {
+  if (routesDisabledForHeaders(request.headers)) {
+    return NextResponse.json({ error: "Walking routes are unavailable." }, { status: 403 });
+  }
+
   const body = await readJsonBody(request);
   const lat = toNumber(body.lat);
   const lng = toNumber(body.lng);

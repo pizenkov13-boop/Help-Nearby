@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { readJsonBody, toNumber } from "@/lib/apiBody.server";
 import { NEARBY_RADIUS_METERS } from "@/lib/constants";
 import { fetchNearbyOverpassOrganizations } from "@/lib/overpass.server";
+import { restrictedDataRegionForHeaders } from "@/lib/featureFlags.server";
+import { roundCoordinatesToHundredth } from "@/lib/privacyCoordinates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +24,10 @@ export async function POST(request: Request) {
       return NextResponse.json([]);
     }
 
-    const organizations = await fetchNearbyOverpassOrganizations(lat, lng, radius);
+    const searchPoint = restrictedDataRegionForHeaders(request.headers)
+      ? roundCoordinatesToHundredth({ lat, lng })
+      : { lat, lng };
+    const organizations = await fetchNearbyOverpassOrganizations(searchPoint.lat, searchPoint.lng, radius);
     return NextResponse.json(organizations);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

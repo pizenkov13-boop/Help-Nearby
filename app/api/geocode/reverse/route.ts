@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { readJsonBody, toNumber } from "@/lib/apiBody.server";
 import { nominatimReverse } from "@/lib/nominatim.server";
+import { restrictedDataRegionForHeaders } from "@/lib/featureFlags.server";
+import { roundCoordinatesToHundredth } from "@/lib/privacyCoordinates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

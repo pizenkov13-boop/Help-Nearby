@@ -15,9 +15,18 @@ import { isSunnyCountryCode } from "@/lib/sunnyRegions";
 
 /** True when this request comes from a country whose forms are switched off. */
 export function formsDisabledForHeaders(headers: Headers): boolean {
+  return restrictedDataRegionForHeaders(headers);
+}
+
+/** Same main-site region decision controls forms, chat, routes and location precision. */
+export function restrictedDataRegionForHeaders(headers: Headers): boolean {
   if (siteConfig.isCopy) return false;
   const disabled = parseBlockedCountries(process.env.FORMS_DISABLED_COUNTRIES);
   return isCountryBlocked(headers.get("x-vercel-ip-country"), disabled);
+}
+
+export function routesDisabledForHeaders(headers: Headers): boolean {
+  return restrictedDataRegionForHeaders(headers);
 }
 
 /**

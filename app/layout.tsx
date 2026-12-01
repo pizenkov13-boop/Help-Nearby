@@ -68,6 +68,7 @@ export default async function RootLayout({
   const requestHeaders = await headers();
   const language = resolveLanguage(parseAcceptLanguage(requestHeaders.get("accept-language")));
   const formsEnabled = !formsDisabledForHeaders(requestHeaders);
+  const routesEnabled = formsEnabled;
   const sunnyCountry = sunnyCountryForHeaders(requestHeaders);
 
   return (
@@ -87,7 +88,7 @@ export default async function RootLayout({
         suppressHydrationWarning
         className="min-h-screen bg-surface font-sans text-foreground transition-[background-color] duration-300"
       >
-        <AppProviders initialLanguage={language} formsEnabled={formsEnabled} sunnyCountry={sunnyCountry}>{children}</AppProviders>
+        <AppProviders initialLanguage={language} formsEnabled={formsEnabled} routesEnabled={routesEnabled} sunnyCountry={sunnyCountry}>{children}</AppProviders>
         <VercelAnalytics />
         <ServiceWorkerRegister />
       </body>
