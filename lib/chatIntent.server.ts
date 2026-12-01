@@ -7,7 +7,7 @@ import type { Category, LanguageCode } from "@/lib/types";
 export type ChatTopic = { action: "access" | "guide"; category: Category | null };
 
 // AITunnel can answer after the old 5.5 s cutoff. Keep both calls within the chat route's budget.
-const INTENT_TIMEOUT_MS = 12_000;
+const INTENT_TIMEOUT_MS = 20_000;
 const GUIDANCE_TIMEOUT_MS = 9_000;
 
 export interface ChatSearchIntent extends ParsedChatIntent {

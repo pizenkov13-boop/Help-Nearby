@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Loader2, MessageCircle, Send, X } from "lucide-react";
 import { getChatContext } from "@/lib/chatClientContext";
+import { fetchChatWithRetry } from "@/lib/chatFetch.client";
 import { ChatMessageText } from "@/components/ChatMessageText";
 import { CHAT_OPEN_EVENT } from "@/lib/uiEvents";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
@@ -140,7 +141,7 @@ export function ChatWidget() {
     let apiErrorMessage: string | null = null;
 
     try {
-      const res = await fetch("/api/chat", {
+      const res = await fetchChatWithRetry("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -150,8 +151,7 @@ export function ChatWidget() {
           hasSearchResults: hasSearchResults.current,
           topic: topic.current,
         }),
-        signal: AbortSignal.timeout(55000),
-      });
+      }, { timeoutMs: 55000 });
 
       const responseText = await res.text();
       let data: { message?: string; error?: string; organizationIds?: string[]; radiusMeters?: number | null; topic?: unknown } | null = null;
