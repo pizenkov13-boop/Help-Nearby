@@ -61,7 +61,6 @@ export const PRIVACY_COPY_EN_RU: Pick<Record<LanguageCode, PrivacyCopy>, "en" | 
       {
         "title": "Stored activity",
         "items": [
-          "Reviews and organization submissions received before these forms were removed may remain stored in the database.",
           "Counter of help: when you press Call or Directions we store only the organization id, the action and the time. We store nothing that directly identifies you; the hosting provider keeps technical logs separately."
         ]
       },
@@ -122,7 +121,6 @@ export const PRIVACY_COPY_EN_RU: Pick<Record<LanguageCode, PrivacyCopy>, "en" | 
       {
         "title": "Сохранённые данные",
         "items": [
-          "Отзывы и сведения об организациях, отправленные до удаления форм, могут оставаться в базе данных.",
           "Счётчик помощи: при нажатии «Позвонить» или «Маршрут» мы сохраняем только ID организации, действие и время. Мы не храним ничего, что напрямую идентифицирует вас; технические журналы хостинг-провайдера ведутся отдельно."
         ]
       },

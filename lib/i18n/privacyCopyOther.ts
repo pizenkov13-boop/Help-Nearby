@@ -47,7 +47,6 @@ export const PRIVACY_COPY_OTHER: Pick<Record<LanguageCode, PrivacyCopy>, "es" | 
       {
         "title": "Datos almacenados",
         "items": [
-          "Las reseñas y organizaciones enviadas antes de retirar los formularios pueden seguir almacenadas en la base de datos.",
           "Contador de ayuda: al pulsar Llamar o Cómo llegar, guardamos solo el identificador de la organización, la acción y la hora. No almacenamos nada que te identifique directamente; el proveedor de alojamiento conserva los registros técnicos por separado."
         ]
       },
@@ -108,7 +107,6 @@ export const PRIVACY_COPY_OTHER: Pick<Record<LanguageCode, PrivacyCopy>, "es" | 
       {
         "title": "Données conservées",
         "items": [
-          "Les avis et organisations soumis avant la suppression des formulaires peuvent rester dans la base de données.",
           "Compteur d’aide : lorsque vous appuyez sur Appeler ou Itinéraire, nous enregistrons uniquement l’identifiant de l’organisation, l’action et l’heure. Nous ne stockons rien qui vous identifie directement ; l’hébergeur conserve séparément les journaux techniques."
         ]
       },
@@ -169,7 +167,6 @@ export const PRIVACY_COPY_OTHER: Pick<Record<LanguageCode, PrivacyCopy>, "es" | 
       {
         "title": "Gespeicherte Daten",
         "items": [
-          "Bewertungen und Organisationen, die vor der Entfernung der Formulare eingereicht wurden, können in der Datenbank verbleiben.",
           "Hilfezähler: Wenn Sie auf Anrufen oder Route klicken, speichern wir nur die Organisations-ID, die Aktion und den Zeitpunkt. Wir speichern nichts, was Sie direkt identifiziert; der Hosting-Anbieter führt technische Protokolle separat."
         ]
       },
@@ -230,7 +227,6 @@ export const PRIVACY_COPY_OTHER: Pick<Record<LanguageCode, PrivacyCopy>, "es" | 
       {
         "title": "保存的数据",
         "items": [
-          "表单移除前提交的评价和机构信息可能仍保存在数据库中。",
           "帮助计数：点击“呼叫”或“路线”时，我们只保存组织 ID、操作和时间。我们不会存储可直接识别您身份的信息；托管服务商会另外保留技术日志。"
         ]
       },
@@ -291,7 +287,6 @@ export const PRIVACY_COPY_OTHER: Pick<Record<LanguageCode, PrivacyCopy>, "es" | 
       {
         "title": "البيانات المحفوظة",
         "items": [
-          "قد تبقى المراجعات وبيانات المنظمات المرسلة قبل إزالة النماذج محفوظة في قاعدة البيانات.",
           "عداد المساعدة: عند الضغط على «اتصال» أو «الاتجاهات»، نخزن معرّف المؤسسة والإجراء والوقت فقط. لا نخزن أي بيانات تحدد هويتك مباشرةً؛ ويحتفظ مزود الاستضافة بسجلات تقنية بشكل منفصل."
         ]
       },
