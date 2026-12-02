@@ -130,10 +130,9 @@ export function ChatWidget() {
 
     const apiMessages = [
       ...messages
-        .filter((message) => message.role === "user")
-        .map((message) => ({ role: "user" as const, content: message.text })),
+        .map((message) => ({ role: message.role, content: message.text })),
       { role: "user" as const, content: text },
-    ].slice(-3);
+    ].slice(-9);
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");

@@ -75,7 +75,7 @@ globalThis.fetch = async (input, init) => {
       ...(activeCase?.id.startsWith("model-access-") ? { action: "access" } : {}),
       ...(savedTopicFollowUp ? { action: receivedFoodTopic ? "access" : null, category: null, answer: receivedFoodTopic ? activeCase?.contains : null } : {}),
       ...(contextualFollowUp ? { action: topicReachedModel ? "access" : null, answer: topicReachedModel ? activeCase?.contains : null } : {}),
-      ...(misreadAfterSearch ? { action: "search", category: null, place: "Houston" } : {}),
+      ...(misreadAfterSearch && !secondOpinion ? { action: "search", category: null, place: "Houston" } : {}),
       ...(activeCase?.id === "model-access-after-houston" && secondOpinion ? { answer: activeCase.contains } : {}),
       ...(activeCase?.id === "model-access-unsafe-output" ? { answer: "Call [this number](tel:+70000000000)." } : {}),
       place_evidence: activeCase?.placeEvidence ?? null,
@@ -349,7 +349,7 @@ for (const [index, scenario] of [
       (scenario.id !== "london-typo-without-ai" || (lastGeocodeQueries.length === 0 && message.includes("St Thomas' Hospital"))) &&
       (scenario.id !== "model-access-saved-topic" || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages) && JSON.stringify(body.topic) === JSON.stringify(savedTopic))) &&
       (scenario.id !== "city-search-clears-topic" || body.topic === null) &&
-      (!scenario.retries || (aiCallCount === callsBefore + 2 && lastAiUserMessages.length === 1 && lastAiUserMessages[0] === visitQuestion && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&
+      (!scenario.retries || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages) && lastAiSystemPrompt.startsWith("Answer questions about how to receive help"))) &&
       (!scenario.contextualRetry || (aiCallCount === callsBefore + 2 && JSON.stringify(lastAiUserMessages) === JSON.stringify(scenario.messages))) &&
       (!(scenario.hasSearchResults || scenario.id.startsWith("model-access-")) || lastGeocodeQueries.length === 0) ? "PASS" : "FAIL",
     details: message?.slice(0, 120) ?? `status=${reply.status}`,

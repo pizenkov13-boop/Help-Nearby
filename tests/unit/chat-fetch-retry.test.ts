@@ -51,3 +51,10 @@ test("does not retry client errors", async () => {
   assert.equal(calls, 1);
   assert.deepEqual(delays, []);
 });
+
+ test("retry preserves the complete conversation body", async () => {
+ const body = JSON.stringify({messages:[{role:"user",content:"help in Prague"},{role:"assistant",content:"Medical facilities found"},{role:"user",content:"Should I go there?"}]});
+ const bodies: unknown[] = [];
+ await fetchChatWithRetry("/api/chat", {method:"POST",body}, {fetchImpl:(async (_input,init) => {bodies.push(init?.body);return response(bodies.length === 1 ? 503 : 200);}) as typeof fetch,delay:async()=>{}});
+ assert.deepEqual(bodies,[body,body]);
+ });
