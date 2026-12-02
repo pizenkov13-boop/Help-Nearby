@@ -2,7 +2,7 @@ import type { Category } from "@/lib/types";
 import { detectOpenNow } from "@/lib/chatReply";
 
 export interface ParsedChatIntent {
-  action: "search" | "guide" | "ranking" | "access" | null;
+  action: "search" | "guide" | "ranking" | "access" | "conversation" | null;
   category: Category | null;
   place: string | null;
   openNow: boolean;
@@ -73,11 +73,11 @@ export function parseChatIntent(raw: string, query: string): ParsedChatIntent | 
     );
     const place = placeIsGrounded && !/^(?:me|us|nearby|меня|нас|мной|нами|рядом|поблизости)$/iu.test(candidate)
       ? candidate : null;
-    const action = parsed.action === "search" || parsed.action === "guide" || parsed.action === "ranking" || parsed.action === "access"
+    const action = parsed.action === "search" || parsed.action === "guide" || parsed.action === "ranking" || parsed.action === "access" || parsed.action === "conversation"
       ? parsed.action : null;
     const answer = typeof parsed.answer === "string" ? parsed.answer.trim() : "";
     // Generated explanations have no links, contact details or listing data.
-    const usableAnswer = (action === "access" || action === "guide") && answer.length > 0 && answer.length <= 700 &&
+    const usableAnswer = (action === "access" || action === "guide" || action === "conversation") && answer.length > 0 && answer.length <= 700 &&
       !/[<>\[\]\p{N}]|https?:|www\.|mailto:|tel:|\S+@\S+/iu.test(answer);
     return {
       action,

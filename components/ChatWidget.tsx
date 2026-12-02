@@ -132,7 +132,7 @@ export function ChatWidget() {
       ...messages
         .map((message) => ({ role: message.role, content: message.text })),
       { role: "user" as const, content: text },
-    ].slice(-9);
+    ].slice(-30);
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");

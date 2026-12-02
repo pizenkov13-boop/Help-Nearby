@@ -131,7 +131,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   const payload = body as { messages?: ChatMessage[]; language?: unknown; map?: unknown; hasSearchResults?: unknown; topic?: Partial<ChatTopic> };
   const conversation = Array.isArray(payload.messages) ? payload.messages
     .filter((message) => (message?.role === "user" || message?.role === "assistant") && typeof message.content === "string")
-    .slice(-9).map((message) => ({ role: message.role as "user" | "assistant", content: message.content.slice(0, 6000) })) : [];
+    .slice(-30).map((message) => ({ role: message.role as "user" | "assistant", content: message.content.slice(0, 6000) })) : [];
   const saved = payload.topic;
   const topic: ChatTopic | null = saved?.action === "access" || saved?.action === "guide" ? {
     action: saved.action,
@@ -143,7 +143,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
         .filter((message) => message?.role === "user" && typeof message.content === "string")
         .map((message) => message.content.trim())
         .filter(Boolean)
-        .slice(-3)
+        .slice(-30)
     : [];
   const query = userMessages.at(-1);
   if (!query) {
@@ -174,12 +174,16 @@ export async function handleChatRequest(request: Request): Promise<Response> {
       // A self-contained question can be checked on its own. An indirect reply needs its topic.
       const guidance = await answerHelpQuestion(userMessages, language, topic, conversation);
       aiAvailable ||= guidance !== null;
-      if (guidance?.action === "access" || guidance?.action === "guide") {
+      if (guidance?.action === "access" || guidance?.action === "guide" || guidance?.action === "conversation") {
         extracted = { ...guidance, placeFromLatestMessage: false };
       }
     }
   } catch {
     // Search and site guidance can fall back to local interpretation.
+  }
+  if (!sensitive && extracted?.action === "conversation") {
+    if (!extracted.answer) return errorResponse(language, 503, translations[language].chatAiUnavailable);
+    return response({ message: extracted.answer, topic });
   }
   if (!sensitive && extracted?.action === "access") {
     const copy = translations[language];
