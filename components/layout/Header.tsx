@@ -17,6 +17,7 @@ import {
 } from "@/lib/uiEvents";
 import type { LanguageCode } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useTeamEnabled } from "@/components/providers/AppProviders";
 import { siteConfig } from "@/lib/siteConfig";
 
 interface NavSectionMenuProps {
@@ -83,6 +84,7 @@ function NavSectionMenu({
 
 export function Header() {
   const { language, setLanguage, t } = useLanguage();
+  const teamEnabled = useTeamEnabled();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -118,6 +120,7 @@ export function Header() {
   const aboutItems = [
     { label: t("navHowItWorks"), href: "/about#how-it-works" },
     { label: t("aboutValuesTitle"), href: "/about#what-we-believe" },
+    ...(teamEnabled ? [{ label: t("navTeam"), href: "/team" }] : []),
   ];
 
   const whyItems = [

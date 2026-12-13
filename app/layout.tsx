@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { fontVariableClasses } from "./fonts";
 import { cn } from "@/lib/utils";
+import { teamAvailable } from "@/lib/team.server";
 import { siteConfig } from "@/lib/siteConfig";
 import { metaTranslator } from "@/lib/i18n/pageMeta";
 import { formsDisabledForHeaders, sunnyCountryForHeaders } from "@/lib/featureFlags.server";
@@ -88,7 +89,7 @@ export default async function RootLayout({
         suppressHydrationWarning
         className="min-h-screen bg-surface font-sans text-foreground transition-[background-color] duration-300"
       >
-        <AppProviders initialLanguage={language} formsEnabled={formsEnabled} routesEnabled={routesEnabled} sunnyCountry={sunnyCountry}>{children}</AppProviders>
+        <AppProviders initialLanguage={language} formsEnabled={formsEnabled} routesEnabled={routesEnabled} sunnyCountry={sunnyCountry} teamEnabled={teamAvailable(requestHeaders)}>{children}</AppProviders>
         <VercelAnalytics />
         <ServiceWorkerRegister />
       </body>

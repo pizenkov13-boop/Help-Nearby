@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { teamAvailable } from "@/lib/team.server";
 import type { MetadataRoute } from "next";
 import { countSitemapOrganizations, fetchSitemapOrganizations } from "@/lib/data";
 import {
@@ -27,5 +29,5 @@ export default async function sitemap(props: {
     id * SITEMAP_ORGS_PER_FILE,
     SITEMAP_ORGS_PER_FILE,
   );
-  return buildSitemapChunk(id, orgs);
+  return buildSitemapChunk(id, orgs, teamAvailable(await headers()));
 }

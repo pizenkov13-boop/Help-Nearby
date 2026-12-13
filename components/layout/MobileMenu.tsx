@@ -10,6 +10,7 @@ import { AnchorNavLink } from "@/components/navigation/AnchorNavLink";
 import { openEmergencyHelp } from "@/lib/emergencyEvents";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
+import { useTeamEnabled } from "@/components/providers/AppProviders";
 import { siteConfig } from "@/lib/siteConfig";
 
 interface MobileMenuProps {
@@ -69,6 +70,7 @@ function lockBodyScroll(): () => void {
  */
 export function MobileMenu({ open, onClose }: MobileMenuProps) {
   const { t } = useLanguage();
+  const teamEnabled = useTeamEnabled();
   const pathname = usePathname();
   const layerRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -137,6 +139,7 @@ export function MobileMenu({ open, onClose }: MobileMenuProps) {
     : [
         { label: t("navHowItWorks"), href: "/about#how-it-works" },
         { label: t("aboutValuesTitle"), href: "/about#what-we-believe" },
+        ...(teamEnabled ? [{ label: t("navTeam"), href: "/team" }] : []),
       ];
   const whyItems = [
     { label: t("navTheProblem"), href: "/why-it-matters#the-problem" },

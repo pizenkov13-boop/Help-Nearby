@@ -25,6 +25,7 @@ export type TranslationKey =
   | "brand"
   | "navHome"
   | "navMap"
+  | "navTeam"
   | "navAbout"
   | "navHowItWorks"
   | "navTheProblem"
@@ -402,6 +403,8 @@ const en: Record<TranslationKey, string> = {
   brand: "Help Nearby",
   navHome: "Home",
   navMap: "Map",
+  navTeam: "Team",
+
   navAbout: "About",
   navHowItWorks: "How It Works",
   navTheProblem: "The Problem",
@@ -800,6 +803,8 @@ const ru: Record<TranslationKey, string> = {
   brand: "Помощь рядом",
   navHome: "Главная",
   navMap: "Карта",
+  navTeam: "Команда",
+
   navAbout: "О нас",
   heroTitle: "Найдите помощь рядом с вами",
   heroSubtitle: "Еда, жильё и медицинская помощь в разных странах мира.",
@@ -1203,6 +1208,8 @@ const es: Record<TranslationKey, string> = {
   brand: "Ayuda Cerca",
   navHome: "Inicio",
   navMap: "Mapa",
+  navTeam: "Equipo",
+
   navAbout: "Acerca de",
   heroTitle: "Encuentra ayuda cerca de ti",
   heroSubtitle: "Encuentra comida, refugio y atención médica en países de todo el mundo.",
@@ -1606,6 +1613,8 @@ const fr: Record<TranslationKey, string> = {
   brand: "Aide à Proximité",
   navHome: "Accueil",
   navMap: "Carte",
+  navTeam: "Équipe",
+
   navAbout: "À propos",
   heroTitle: "Trouvez de l'aide près de vous",
   heroSubtitle: "Trouvez de la nourriture, un abri et des soins médicaux dans différents pays du monde.",
@@ -2010,6 +2019,8 @@ const de: Record<TranslationKey, string> = {
   brand: "Hilfe in der Nähe",
   navHome: "Start",
   navMap: "Karte",
+  navTeam: "Unser Team",
+
   navAbout: "Über uns",
   heroTitle: "Hilfe in Ihrer Nähe finden",
   heroSubtitle: "Finden Sie Essen, Unterkunft und medizinische Hilfe in verschiedenen Ländern der Welt.",
@@ -2415,6 +2426,8 @@ const zh: Record<TranslationKey, string> = {
   brand: "附近援助",
   navHome: "首页",
   navMap: "地图",
+  navTeam: "团队",
+
   navAbout: "关于",
   heroTitle: "在您附近寻找帮助",
   heroSubtitle: "在世界各国查找食物、住所和医疗援助。",
@@ -2803,6 +2816,8 @@ const ar: Record<TranslationKey, string> = {
   brand: "مساعدة قريبة",
   navHome: "الرئيسية",
   navMap: "الخريطة",
+  navTeam: "الفريق",
+
   navAbout: "حول",
   heroTitle: "اعثر على المساعدة بالقرب منك",
   heroSubtitle: "اعثر على الطعام والمأوى والرعاية الطبية في دول مختلفة حول العالم.",

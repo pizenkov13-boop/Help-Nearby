@@ -27,6 +27,7 @@ function toDate(value: string | null): Date | undefined {
 export function buildSitemapChunk(
   chunkIndex: number,
   orgs: SitemapOrg[],
+  includeTeam = false,
 ): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
 
@@ -39,6 +40,8 @@ export function buildSitemapChunk(
       });
     }
   }
+
+  if (chunkIndex === 0 && includeTeam) entries.push({ url: absoluteUrl("/team"), changeFrequency: "monthly", priority: 0.6 });
 
   for (const org of orgs) {
     if (!org.slug || org.slug.startsWith(FIXTURE_SLUG_PREFIX)) continue;

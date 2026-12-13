@@ -14,6 +14,17 @@ import { siteConfig } from "@/lib/siteConfig";
  * header; a missing header or a code outside the list passes.
  */
 export function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === "/team" || request.nextUrl.pathname.startsWith("/team/")) {
+    const host = (request.headers.get("host") ?? "").toLowerCase();
+    let configured = false;
+    try {
+      const members: unknown = JSON.parse(process.env.TEAM_MEMBERS ?? "null");
+      configured = Array.isArray(members) && members.length > 0 && members.every((name) => typeof name === "string" && name.trim());
+    } catch { /* Missing or invalid private configuration. */ }
+    if (!configured || (host !== "help-nearby.org" && host !== "www.help-nearby.org")) {
+      return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+    }
+  }
   if (siteConfig.isCopy) return NextResponse.next();
 
   const blocked = parseBlockedCountries(process.env.BLOCKED_COUNTRIES);
