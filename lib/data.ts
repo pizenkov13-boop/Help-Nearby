@@ -289,6 +289,7 @@ export async function fetchSitemapOrganizations(
         .from("organizations")
         .select("slug, created_at")
         .eq("verified", true)
+        .not("slug", "in", EXCLUDED_CATEGORY_SLUGS_FILTER)
         .order("id", { ascending: true })
         .range(from, to);
 
@@ -314,7 +315,8 @@ export async function countSitemapOrganizations(): Promise<number> {
     const { count, error } = await supabase
       .from("organizations")
       .select("id", { count: "exact", head: true })
-      .eq("verified", true);
+      .eq("verified", true)
+      .not("slug", "in", EXCLUDED_CATEGORY_SLUGS_FILTER);
     if (error) {
       console.error("[countSitemapOrganizations]", error.message);
       return 0;

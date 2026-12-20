@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Building2 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { resultCountLabel } from "@/lib/i18n/resultCount";
 import { formatSearchNoResults } from "@/lib/i18n/translations";
 import type { Organization } from "@/lib/types";
 import { OrganizationCard } from "./OrganizationCard";
@@ -42,7 +43,7 @@ export function OrganizationList({
       {!showSkeleton && (
         <p className="px-3 text-sm text-slate-600 dark:text-gray-400">
           <span className="font-semibold text-slate-900 dark:text-white">{organizations.length}</span>{" "}
-          {t("resultsCount")}
+          {resultCountLabel(language, organizations.length)}
         </p>
       )}
 

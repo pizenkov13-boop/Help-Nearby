@@ -41,8 +41,11 @@ function NavSectionMenu({
   onToggle,
   onClose,
 }: NavSectionMenuProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className={cn("dd nav-dd", open && "open")} data-dd>
+    <div className={cn("dd nav-dd", open && "open")} data-dd onKeyDown={(event) => {
+      if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); onClose(); triggerRef.current?.focus(); }
+    }}>
       <Link
         href={href}
         className={cn("nav-link", active && "active")}
@@ -53,6 +56,7 @@ function NavSectionMenu({
       {items.length > 0 && (
         <button
           type="button"
+          ref={triggerRef}
           className="dd-chevron"
           aria-label={toggleAriaLabel}
           aria-expanded={open}
@@ -64,7 +68,7 @@ function NavSectionMenu({
           <ChevronDown className="chev" aria-hidden />
         </button>
       )}
-      {items.length > 0 && (
+      {items.length > 0 && open && (
         <div className="dd-menu">
           {items.map((item) => (
             <AnchorNavLink

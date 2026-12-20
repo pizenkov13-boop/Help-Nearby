@@ -2475,3 +2475,11 @@ html.dark .os-badge.warn { color: #e6c27a; background: #2e2718; }
 @media (max-width: 767px) {
   .map-panel .map-badge { display: none; }
 }
+
+/* Keep the compact gradient hero readable when phone styles hide hero backgrounds. */
+@media (max-width: 768px) {
+  .hero.page-hero[data-gradient="true"] h1 { color: var(--text); }
+  .hero.page-hero[data-gradient="true"] p.lead { color: var(--text-dim); }
+}
+#org-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.dd-menu a:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }

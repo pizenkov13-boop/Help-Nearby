@@ -14,7 +14,7 @@ export const CATEGORY_CONFIG: Record<
   { color: string; bg: string; ring: string }
 > = {
   food: {
-    color: "text-amber-400",
+    color: "text-amber-800 dark:text-amber-200",
     bg: "bg-amber-500/20",
     ring: "ring-amber-500/40",
   },
