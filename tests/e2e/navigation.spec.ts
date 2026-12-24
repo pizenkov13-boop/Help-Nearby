@@ -47,11 +47,11 @@ test.describe("Navigation", () => {
     await page.goto("/");
     await page.locator("footer").getByRole("link", { name: "Disclaimer" }).click();
     await expect(page).toHaveURL(/\/disclaimer$/);
-    await expect(page.getByTestId("disclaimer-page")).toContainText("reference only and may be inaccurate or out of date");
+    await expect(page.getByTestId("disclaimer-page")).toContainText("The information is for reference only. Data from OpenStreetMap");
 
     await page.getByRole("button", { name: /language/i }).click();
     await page.getByRole("menuitem", { name: "Русский" }).click();
-    await expect(page.getByTestId("disclaimer-page")).toContainText("Информация справочная и может быть неточной или устаревшей");
+    await expect(page.getByTestId("disclaimer-page")).toContainText("Информация предоставлена только для ознакомления. Данные OpenStreetMap");
   });
 
   test("footer links and external contacts are present", async ({ page }) => {

@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Building2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, Info } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { resultCountLabel } from "@/lib/i18n/resultCount";
 import { formatSearchNoResults } from "@/lib/i18n/translations";
@@ -44,6 +45,13 @@ export function OrganizationList({
         <p className="px-3 text-sm text-slate-600 dark:text-gray-400">
           <span className="font-semibold text-slate-900 dark:text-white">{organizations.length}</span>{" "}
           {resultCountLabel(language, organizations.length)}
+        </p>
+      )}
+
+      {organizations.length > 0 && (
+        <p data-testid="results-accuracy-notice" className="mx-3 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm leading-5 text-slate-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-slate-200">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
+          <span>{t("resultsAccuracyWarning")} {" "}<Link href="/disclaimer" className="font-medium text-sky-800 underline underline-offset-2 hover:text-sky-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-sky-300 dark:hover:text-sky-100">{t("navDisclaimer")}</Link></span>
         </p>
       )}
 
